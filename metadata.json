@@ -1,0 +1,6 @@
+{
+  "name": "پارس فولیو — رزومه و پورتفولیوی شخصی",
+  "description": "پورتفولیوی شخصی و رزومه دو‌زبانه ایلیا حسینی، طراح گرافیک و رابط کاربری (UI)، با پشتیبانی از حالت تیره و روشن و تغییر پالت رنگ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

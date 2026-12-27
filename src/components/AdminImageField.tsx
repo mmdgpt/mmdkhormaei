@@ -1,0 +1,118 @@
+import { ChangeEvent, useState } from 'react';
+import { Loader2, Upload } from 'lucide-react';
+import { Lang, safeImageUrl } from '../data/parsfolioData';
+
+interface AdminImageFieldProps {
+  label: string;
+  value: string;
+  onChange: (url: string) => void;
+  token: string;
+  lang: Lang;
+  previewClass?: string;
+}
+
+export function AdminImageField({
+  label,
+  value,
+  onChange,
+  token,
+  lang,
+  previewClass = 'w-16 h-16',
+}: AdminImageFieldProps) {
+  const isRtl = lang === 'fa';
+  const [uploading, setUploading] = useState(false);
+  const [err, setErr] = useState('');
+
+  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      setErr(isRtl ? 'فقط فرمت‌های PNG، JPG، WebP و GIF مجاز هستند.' : 'Only PNG, JPG, WebP, GIF allowed.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setErr(isRtl ? 'حجم تصویر باید کمتر از ۴ مگابایت باشد.' : 'Image must be under 4 MB.');
+      return;
+    }
+    setErr('');
+    setUploading(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/admin/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ dataUrl: String(reader.result || '') }),
+        });
+        const data = (await res.json()) as { url?: string; error?: string };
+        if (!res.ok || !data.url) {
+          setErr(data.error || (isRtl ? 'آپلود ناموفق بود.' : 'Upload failed.'));
+          return;
+        }
+        onChange(data.url);
+      } catch {
+        setErr(isRtl ? 'خطا در ارتباط با سرور.' : 'Upload network error.');
+      } finally {
+        setUploading(false);
+      }
+    };
+    reader.onerror = () => {
+      setUploading(false);
+      setErr(isRtl ? 'خواندن فایل ناموفق بود.' : 'Failed to read file.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const previewSrc = safeImageUrl(value);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="text-[13px] font-semibold opacity-85">{label}</label>
+      <div className="flex items-center gap-3">
+        <div
+          className={`${previewClass} rounded-[12px] border border-[var(--gray-700)] bg-black/20 overflow-hidden shrink-0 flex items-center justify-center`}
+        >
+          {previewSrc ? (
+            <img
+              src={previewSrc}
+              alt={label}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <span className="text-[11px] opacity-40">—</span>
+          )}
+        </div>
+
+        <div className="flex-1 flex flex-col gap-2 min-w-0">
+          <input
+            type="text"
+            dir="ltr"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="/assets/images/..."
+            className="w-full h-10 px-3 rounded-[10px] bg-[var(--bg-color)] border border-[var(--gray-700)] text-[13px] text-[var(--text-color)] focus:outline-none focus:border-[var(--primary-color)]"
+          />
+          <div className="flex items-center gap-2">
+            <label className="h-9 px-3.5 rounded-full pf-bevel inline-flex items-center gap-1.5 text-[13px] cursor-pointer hover:text-[var(--primary-color)] transition-colors whitespace-nowrap">
+              {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+              <span>{isRtl ? 'آپلود تصویر' : 'Upload Image'}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleFile}
+                className="hidden"
+                disabled={uploading}
+              />
+            </label>
+            {err && <span className="text-[12px] text-red-400">{err}</span>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
