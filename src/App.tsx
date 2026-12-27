@@ -187,7 +187,13 @@ export default function App() {
           />
         ) : (
           <>
-            <HeaderNav activePage={activePage} onNavigate={handleNavigate} lang={lang} />
+            <HeaderNav
+              activePage={activePage}
+              onNavigate={handleNavigate}
+              lang={lang}
+              navLabels={t.navLabels}
+              brandName={t.brand}
+            />
 
             <main className="flex-1">
               {activePage === 'home' && (

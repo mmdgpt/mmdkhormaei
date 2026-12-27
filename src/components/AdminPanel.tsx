@@ -31,7 +31,9 @@ import {
 import {
   ContactMessage,
   Lang,
+  NAV_ITEMS,
   SiteContent,
+  getNavLabel,
   safeHref,
   safeImageUrl,
 } from '../data/parsfolioData';
@@ -1837,6 +1839,102 @@ export function AdminPanel({
                     : 'Allowed: PNG, ICO, JPG, WebP, GIF (recommended: 64×64 or 512×512 square).'
                 }
               />
+            </section>
+
+            {/* Navigation Tab Labels */}
+            <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gray-700)] pb-3">
+                <h2 className="text-[19px] font-semibold text-[var(--primary-color)]">
+                  {isRtl ? 'نام تب‌های منوی اصلی' : 'Navigation Tab Names'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraft((d) => {
+                      d.siteInfo.fa.navLabels = Object.fromEntries(
+                        NAV_ITEMS.map((item) => [item.key, item.labelFa])
+                      );
+                      d.siteInfo.en.navLabels = Object.fromEntries(
+                        NAV_ITEMS.map((item) => [item.key, item.labelEn])
+                      );
+                    })
+                  }
+                  className="h-8 px-3 rounded-full border border-[var(--gray-700)] text-[12px] inline-flex items-center gap-1.5 cursor-pointer hover:text-[var(--primary-color)]"
+                >
+                  <RotateCcw size={13} />
+                  <span>{isRtl ? 'بازگردانی نام‌های پیش‌فرض' : 'Reset Defaults'}</span>
+                </button>
+              </div>
+
+              {/* Live Navigation Pill Preview */}
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] opacity-65">
+                  {isRtl ? 'پیش‌نمایش نوار منو:' : 'Menu bar preview:'}
+                </span>
+                <div className="flex items-center gap-1 p-1.5 rounded-full bg-[var(--bg-color)] border border-[var(--gray-700)] overflow-x-auto">
+                  {NAV_ITEMS.map((item, idx) => (
+                    <span
+                      key={item.key}
+                      className={`flex-1 min-w-fit text-center px-3 py-1.5 rounded-full text-[13px] whitespace-nowrap ${
+                        idx === 0
+                          ? 'pf-glass-active font-semibold text-[var(--primary-color)]'
+                          : 'opacity-80'
+                      }`}
+                    >
+                      {getNavLabel(
+                        item.key,
+                        isRtl ? 'fa' : 'en',
+                        draft.siteInfo[isRtl ? 'fa' : 'en'].navLabels
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                {NAV_ITEMS.map((item) => (
+                  <div
+                    key={item.key}
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)]"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[12px] font-semibold opacity-75">
+                        {isRtl ? `تب «${item.labelFa}» (فارسی)` : `${item.labelEn} Tab (FA)`}
+                      </label>
+                      <input
+                        type="text"
+                        className={inputCls}
+                        placeholder={item.labelFa}
+                        value={draft.siteInfo.fa.navLabels?.[item.key] ?? item.labelFa}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            if (!d.siteInfo.fa.navLabels) d.siteInfo.fa.navLabels = {};
+                            d.siteInfo.fa.navLabels[item.key] = e.target.value;
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[12px] font-semibold opacity-75">
+                        {isRtl ? `تب «${item.labelFa}» (انگلیسی)` : `${item.labelEn} Tab (EN)`}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        className={inputCls}
+                        placeholder={item.labelEn}
+                        value={draft.siteInfo.en.navLabels?.[item.key] ?? item.labelEn}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            if (!d.siteInfo.en.navLabels) d.siteInfo.en.navLabels = {};
+                            d.siteInfo.en.navLabels[item.key] = e.target.value;
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </section>
 
             <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-4">

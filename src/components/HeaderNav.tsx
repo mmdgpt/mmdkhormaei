@@ -1,15 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { Lang, NAV_ITEMS, PageKey } from '../data/parsfolioData';
+import { Lang, NAV_ITEMS, PageKey, getNavLabel } from '../data/parsfolioData';
 
 interface HeaderNavProps {
   activePage: PageKey;
   onNavigate: (page: PageKey) => void;
   lang: Lang;
+  navLabels?: Partial<Record<PageKey, string>>;
+  brandName?: string;
 }
 
-export function HeaderNav({ activePage, onNavigate, lang }: HeaderNavProps) {
+export function HeaderNav({
+  activePage,
+  onNavigate,
+  lang,
+  navLabels,
+  brandName,
+}: HeaderNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const displayBrand = brandName?.trim() || (lang === 'fa' ? 'پارس فولیو' : 'ParsFolio');
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -47,7 +56,7 @@ export function HeaderNav({ activePage, onNavigate, lang }: HeaderNavProps) {
                       : 'font-normal text-[var(--text-color)] opacity-85 hover:opacity-100'
                   }`}
                 >
-                  {lang === 'fa' ? item.labelFa : item.labelEn}
+                  {getNavLabel(item.key, lang, navLabels)}
                 </button>
               );
             })}
@@ -84,8 +93,8 @@ export function HeaderNav({ activePage, onNavigate, lang }: HeaderNavProps) {
             }`}
           >
             <div className="flex items-center justify-between pb-5 mb-3 border-b border-[var(--gray-700)]">
-              <span className="font-semibold text-lg text-[var(--primary-color)]">
-                {lang === 'fa' ? 'پارس فولیو' : 'ParsFolio'}
+              <span className="font-semibold text-lg text-[var(--primary-color)] truncate">
+                {displayBrand}
               </span>
               <button
                 type="button"
@@ -109,7 +118,7 @@ export function HeaderNav({ activePage, onNavigate, lang }: HeaderNavProps) {
                       : 'text-[var(--text-color)] hover:bg-white/5'
                   }`}
                 >
-                  {lang === 'fa' ? item.labelFa : item.labelEn}
+                  {getNavLabel(item.key, lang, navLabels)}
                 </button>
               );
             })}

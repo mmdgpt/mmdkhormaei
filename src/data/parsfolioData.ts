@@ -62,6 +62,7 @@ export interface SiteStrings {
     message: string;
   };
   infoBoxes: InfoBox[];
+  navLabels?: Partial<Record<PageKey, string>>;
 }
 
 export interface ExperienceItem {
@@ -230,6 +231,18 @@ export function safeHref(url: string): string {
   return isSafeUrl(url, true) ? url.trim() : '#';
 }
 
+export function getNavLabel(
+  key: PageKey,
+  lang: Lang,
+  navLabels?: Partial<Record<PageKey, string>>
+): string {
+  const custom = navLabels?.[key]?.trim();
+  if (custom) return custom;
+  const fallback = NAV_ITEMS.find((item) => item.key === key);
+  if (!fallback) return key;
+  return lang === 'fa' ? fallback.labelFa : fallback.labelEn;
+}
+
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   siteInfo: {
     fa: {
@@ -279,6 +292,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         { title: 'محل سکونت', value: 'مشهد' },
         { title: 'سن', value: '۲۸ سال' },
       ],
+      navLabels: {
+        home: 'خانه',
+        about: 'درباره من',
+        gallery: 'گالری',
+        articles: 'مقالات',
+        contact: 'ارتباط با من',
+      },
     },
     en: {
       brand: 'ParsFolio',
@@ -327,6 +347,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         { title: 'Location', value: 'Mashhad' },
         { title: 'Age', value: '28 years' },
       ],
+      navLabels: {
+        home: 'Home',
+        about: 'About',
+        gallery: 'Gallery',
+        articles: 'Articles',
+        contact: 'Contact',
+      },
     },
   },
   heroImage: '/assets/images/PHimg.webp',
