@@ -18,6 +18,7 @@ import {
   ProjectItem,
   SiteContent,
 } from './data/parsfolioData';
+import { parseJsonResponse } from './utils/api';
 
 const DEFAULT_COLOR = PALETTE_COLORS[0].hex;
 
@@ -69,11 +70,11 @@ export default function App() {
   // Load persisted site content from backend
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/content')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: SiteContent | null) => {
-        if (!cancelled && data?.siteInfo?.fa && data?.siteInfo?.en) {
-          setContent(data);
+    fetch('/api/content', { headers: { Accept: 'application/json' } })
+      .then((res) => parseJsonResponse<SiteContent>(res))
+      .then((parsed) => {
+        if (!cancelled && parsed.ok && parsed.data?.siteInfo?.fa && parsed.data?.siteInfo?.en) {
+          setContent(parsed.data);
         }
       })
       .catch(() => {
@@ -128,14 +129,6 @@ export default function App() {
   const handleNavigate = (page: PageKey) => {
     setActivePage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const openAdmin = () => {
-    if (!window.location.hostname.startsWith('admin.')) {
-      window.history.pushState({}, '', '/admin');
-    }
-    setIsAdminRoute(true);
-    window.scrollTo({ top: 0 });
   };
 
   const exitAdmin = () => {
@@ -194,14 +187,6 @@ export default function App() {
             <footer className="pf-container mt-[72px] pb-24 sm:pb-12">
               <div className="py-5 border-t border-[var(--gray-700)] flex flex-wrap items-center justify-center gap-3 text-[14px] opacity-75">
                 <span>{t.footerText}</span>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={openAdmin}
-                  className="hover:text-[var(--primary-color)] transition-colors cursor-pointer"
-                >
-                  {lang === 'fa' ? 'پنل مدیریت' : 'Admin'}
-                </button>
               </div>
             </footer>
           </>

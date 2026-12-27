@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import { Lang, SiteContent, safeHref, safeImageUrl } from '../data/parsfolioData';
 import { MaskedIcon } from './MaskedIcon';
 import { SectionTitle } from './SectionTitle';
+import { parseJsonResponse } from '../utils/api';
 
 interface ContactPageProps {
   lang: Lang;
@@ -30,13 +31,21 @@ export function ContactPage({ lang, content }: ContactPageProps) {
     try {
       const res = await fetch('/api/messages', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ name, email, subject, message }),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
+      const parsed = await parseJsonResponse<{ error?: string }>(res);
+      if (parsed.backendUnavailable) {
         setErrorMsg(
-          data.error || (isRtl ? 'ارسال پیام ناموفق بود.' : 'Failed to send message.')
+          isRtl
+            ? 'سرور دریافت پیام در این آدرس فعال نیست. لطفاً از یکی از راه‌های ارتباطی بالا استفاده کنید.'
+            : 'The message server is unavailable on this host. Please use one of the contact channels above.'
+        );
+        return;
+      }
+      if (!parsed.ok) {
+        setErrorMsg(
+          parsed.data?.error || (isRtl ? 'ارسال پیام ناموفق بود.' : 'Failed to send message.')
         );
         return;
       }

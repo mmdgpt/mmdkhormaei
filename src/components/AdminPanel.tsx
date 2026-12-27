@@ -30,6 +30,7 @@ import {
   safeHref,
 } from '../data/parsfolioData';
 import { AdminImageField } from './AdminImageField';
+import { parseJsonResponse } from '../utils/api';
 
 type AdminTab =
   | 'messages'
@@ -74,6 +75,7 @@ export function AdminPanel({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Panel state
@@ -108,16 +110,36 @@ export function AdminPanel({
 
   const checkAuthStatus = useCallback(async () => {
     setAuthLoading(true);
+    setAuthError('');
+    setBackendUnavailable(false);
     try {
-      const res = await fetch('/api/auth/status');
-      const data = (await res.json()) as {
+      const res = await fetch('/api/auth/status', {
+        headers: { Accept: 'application/json' },
+      });
+      const parsed = await parseJsonResponse<{
         needsSetup: boolean;
         envManaged: boolean;
-      };
-      setNeedsSetup(Boolean(data.needsSetup));
-      setEnvManaged(Boolean(data.envManaged));
+        error?: string;
+      }>(res);
+      if (parsed.backendUnavailable || !parsed.ok || !parsed.data) {
+        setBackendUnavailable(true);
+        setAuthError(
+          parsed.data?.error ||
+            (isRtl
+              ? 'سرور بک‌اند (/api) در این آدرس در دسترس نیست. اگر سایت را روی هاست استاتیک مثل Cloudflare Workers منتشر کرده‌اید، فایل server.ts اجرا نمی‌شود.'
+              : 'The backend API server (/api) is unavailable on this host. Static deployments (such as Cloudflare Workers) do not run server.ts.')
+        );
+        return;
+      }
+      setNeedsSetup(Boolean(parsed.data.needsSetup));
+      setEnvManaged(Boolean(parsed.data.envManaged));
     } catch {
-      setAuthError(isRtl ? 'خطا در اتصال به سرور.' : 'Could not reach server.');
+      setBackendUnavailable(true);
+      setAuthError(
+        isRtl
+          ? 'خطا در اتصال به سرور بک‌اند. لطفاً از اجرای سرور مطمئن شوید و دوباره تلاش کنید.'
+          : 'Could not reach the backend server. Please verify the server is running and try again.'
+      );
     } finally {
       setAuthLoading(false);
     }
@@ -133,15 +155,19 @@ export function AdminPanel({
       setLoadingMsgs(true);
       try {
         const res = await fetch('/api/admin/messages', {
-          headers: { Authorization: `Bearer ${bearer}` },
+          headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' },
         });
         if (res.status === 401) {
           setToken('');
           setAdminUser('');
           return;
         }
-        const data = (await res.json()) as { messages?: ContactMessage[] };
-        setMessages(Array.isArray(data.messages) ? data.messages : []);
+        const parsed = await parseJsonResponse<{ messages?: ContactMessage[] }>(res);
+        if (parsed.backendUnavailable || !parsed.ok || !parsed.data) {
+          showToast('err', isRtl ? 'دریافت پیام‌ها از سرور ناموفق بود.' : 'Failed to load messages.');
+          return;
+        }
+        setMessages(Array.isArray(parsed.data.messages) ? parsed.data.messages : []);
       } catch {
         showToast('err', isRtl ? 'دریافت پیام‌ها ناموفق بود.' : 'Failed to load messages.');
       } finally {
@@ -168,23 +194,32 @@ export function AdminPanel({
     try {
       const res = await fetch('/api/auth/setup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ username, password }),
       });
-      const data = (await res.json()) as {
+      const parsed = await parseJsonResponse<{
         token?: string;
         username?: string;
         envManaged?: boolean;
         error?: string;
-      };
-      if (!res.ok || !data.token) {
-        setAuthError(data.error || (isRtl ? 'ثبت حساب ناموفق بود.' : 'Setup failed.'));
+      }>(res);
+      if (parsed.backendUnavailable) {
+        setBackendUnavailable(true);
+        setAuthError(
+          isRtl
+            ? 'سرور بک‌اند (/api) در این آدرس فعال نیست.'
+            : 'The backend API server (/api) is not running on this host.'
+        );
+        return;
+      }
+      if (!parsed.ok || !parsed.data?.token) {
+        setAuthError(parsed.data?.error || (isRtl ? 'ثبت حساب ناموفق بود.' : 'Setup failed.'));
         return;
       }
       setNeedsSetup(false);
-      setEnvManaged(Boolean(data.envManaged));
-      setToken(data.token);
-      setAdminUser(data.username || username);
+      setEnvManaged(Boolean(parsed.data.envManaged));
+      setToken(parsed.data.token);
+      setAdminUser(parsed.data.username || username);
       setPassword('');
       setConfirmPassword('');
     } catch {
@@ -201,22 +236,33 @@ export function AdminPanel({
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ username, password }),
       });
-      const data = (await res.json()) as {
+      const parsed = await parseJsonResponse<{
         token?: string;
         username?: string;
         envManaged?: boolean;
         error?: string;
-      };
-      if (!res.ok || !data.token) {
-        setAuthError(data.error || (isRtl ? 'نام کاربری یا رمز عبور اشتباه است.' : 'Invalid credentials.'));
+      }>(res);
+      if (parsed.backendUnavailable) {
+        setBackendUnavailable(true);
+        setAuthError(
+          isRtl
+            ? 'سرور بک‌اند (/api) در این آدرس فعال نیست.'
+            : 'The backend API server (/api) is not running on this host.'
+        );
         return;
       }
-      setToken(data.token);
-      setAdminUser(data.username || username);
-      setEnvManaged(Boolean(data.envManaged));
+      if (!parsed.ok || !parsed.data?.token) {
+        setAuthError(
+          parsed.data?.error || (isRtl ? 'نام کاربری یا رمز عبور اشتباه است.' : 'Invalid credentials.')
+        );
+        return;
+      }
+      setToken(parsed.data.token);
+      setAdminUser(parsed.data.username || username);
+      setEnvManaged(Boolean(parsed.data.envManaged));
       setPassword('');
     } catch {
       setAuthError(isRtl ? 'خطا در اتصال به سرور.' : 'Network error.');
@@ -256,17 +302,21 @@ export function AdminPanel({
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
+          Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(draft),
       });
-      const data = (await res.json()) as { content?: SiteContent; error?: string };
-      if (!res.ok || !data.content) {
-        showToast('err', data.error || (isRtl ? 'ذخیره تغییرات ناموفق بود.' : 'Save failed.'));
+      const parsed = await parseJsonResponse<{ content?: SiteContent; error?: string }>(res);
+      if (parsed.backendUnavailable || !parsed.ok || !parsed.data?.content) {
+        showToast(
+          'err',
+          parsed.data?.error || (isRtl ? 'ذخیره تغییرات ناموفق بود.' : 'Save failed.')
+        );
         return;
       }
-      onContentSaved(data.content);
-      setDraft(structuredClone(data.content));
+      onContentSaved(parsed.data.content);
+      setDraft(structuredClone(parsed.data.content));
       setDirty(false);
       showToast('ok', isRtl ? 'تغییرات با موفقیت در سایت ذخیره شد.' : 'Changes saved successfully.');
     } catch {
@@ -282,14 +332,16 @@ export function AdminPanel({
     try {
       const res = await fetch('/api/admin/reset', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
       });
-      const data = (await res.json()) as { content?: SiteContent };
-      if (res.ok && data.content) {
-        onContentSaved(data.content);
-        setDraft(structuredClone(data.content));
+      const parsed = await parseJsonResponse<{ content?: SiteContent }>(res);
+      if (parsed.ok && parsed.data?.content) {
+        onContentSaved(parsed.data.content);
+        setDraft(structuredClone(parsed.data.content));
         setDirty(false);
         showToast('ok', isRtl ? 'محتوای پیش‌فرض بازگردانی شد.' : 'Defaults restored.');
+      } else {
+        showToast('err', isRtl ? 'خطا در بازگردانی.' : 'Reset failed.');
       }
     } catch {
       showToast('err', isRtl ? 'خطا در بازگردانی.' : 'Reset failed.');
@@ -336,6 +388,7 @@ export function AdminPanel({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
@@ -344,12 +397,15 @@ export function AdminPanel({
           newUsername: newUser || adminUser,
         }),
       });
-      const data = (await res.json()) as { username?: string; error?: string };
-      if (!res.ok) {
-        showToast('err', data.error || (isRtl ? 'تغییر رمز ناموفق بود.' : 'Update failed.'));
+      const parsed = await parseJsonResponse<{ username?: string; error?: string }>(res);
+      if (parsed.backendUnavailable || !parsed.ok) {
+        showToast(
+          'err',
+          parsed.data?.error || (isRtl ? 'تغییر رمز ناموفق بود.' : 'Update failed.')
+        );
         return;
       }
-      if (data.username) setAdminUser(data.username);
+      if (parsed.data?.username) setAdminUser(parsed.data.username);
       setCurrentPwd('');
       setNewPwd('');
       setNewUser('');
@@ -401,84 +457,102 @@ export function AdminPanel({
           </div>
 
           {authError && (
-            <div className="p-3.5 rounded-[12px] bg-red-500/10 border border-red-500/40 text-red-400 text-[13px] flex items-center gap-2">
-              <AlertCircle size={16} className="shrink-0" />
+            <div className="p-3.5 rounded-[12px] bg-red-500/10 border border-red-500/40 text-red-400 text-[13px] flex items-start gap-2 leading-relaxed">
+              <AlertCircle size={16} className="shrink-0 mt-0.5" />
               <span>{authError}</span>
             </div>
           )}
 
-          <form
-            onSubmit={needsSetup ? handleSetupSubmit : handleLoginSubmit}
-            className="flex flex-col gap-4"
-          >
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-semibold opacity-85">
-                {isRtl ? 'نام کاربری' : 'Username'}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                required
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
-                className={inputCls}
-              />
+          {backendUnavailable ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-[13px] opacity-75 leading-relaxed text-center">
+                {isRtl
+                  ? 'برای ورود به پنل ادمین، ذخیره تغییرات و دریافت پیام‌های فرم تماس، پروژه باید روی یک سرور Node.js (مانند پیش‌نمایش یا خروجی سرور AI Studio / Cloud Run) با دستور npm start اجرا شود.'
+                  : 'Admin login, content saving, and contact messages require the Node.js Express server (npm start on AI Studio / Cloud Run / VPS).'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void checkAuthStatus()}
+                className="h-12 mt-1 rounded-full bg-[var(--primary-color)] text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-200 hover:scale-[1.01] active:scale-[0.98]"
+              >
+                <RefreshCw size={16} />
+                <span>{isRtl ? 'تلاش مجدد برای اتصال' : 'Retry Connection'}</span>
+              </button>
             </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-semibold opacity-85">
-                {isRtl ? 'رمز عبور' : 'Password'}
-              </label>
-              <input
-                type="password"
-                dir="ltr"
-                required
-                autoComplete={needsSetup ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className={inputCls}
-              />
-            </div>
-
-            {needsSetup && (
+          ) : (
+            <form
+              onSubmit={needsSetup ? handleSetupSubmit : handleLoginSubmit}
+              className="flex flex-col gap-4"
+            >
               <div className="flex flex-col gap-1.5">
                 <label className="text-[13px] font-semibold opacity-85">
-                  {isRtl ? 'تکرار رمز عبور' : 'Confirm Password'}
+                  {isRtl ? 'نام کاربری' : 'Username'}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin"
+                  className={inputCls}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[13px] font-semibold opacity-85">
+                  {isRtl ? 'رمز عبور' : 'Password'}
                 </label>
                 <input
                   type="password"
                   dir="ltr"
                   required
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className={inputCls}
                 />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={authSubmitting}
-              className="h-12 mt-2 rounded-full bg-[var(--primary-color)] text-white font-semibold text-[16px] cursor-pointer transition-transform duration-200 hover:scale-[1.01] active:scale-[0.98] disabled:opacity-60"
-            >
-              {authSubmitting
-                ? isRtl
-                  ? 'در حال بررسی...'
-                  : 'Submitting...'
-                : needsSetup
-                ? isRtl
-                  ? 'ایجاد و ورود به پنل'
-                  : 'Create & Enter Panel'
-                : isRtl
-                ? 'ورود'
-                : 'Sign In'}
-            </button>
-          </form>
+              {needsSetup && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[13px] font-semibold opacity-85">
+                    {isRtl ? 'تکرار رمز عبور' : 'Confirm Password'}
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    required
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className={inputCls}
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="h-12 mt-2 rounded-full bg-[var(--primary-color)] text-white font-semibold text-[16px] cursor-pointer transition-transform duration-200 hover:scale-[1.01] active:scale-[0.98] disabled:opacity-60"
+              >
+                {authSubmitting
+                  ? isRtl
+                    ? 'در حال بررسی...'
+                    : 'Submitting...'
+                  : needsSetup
+                  ? isRtl
+                    ? 'ایجاد و ورود به پنل'
+                    : 'Create & Enter Panel'
+                  : isRtl
+                  ? 'ورود'
+                  : 'Sign In'}
+              </button>
+            </form>
+          )}
 
           <button
             type="button"

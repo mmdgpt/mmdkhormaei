@@ -1,6 +1,7 @@
 import { ChangeEvent, useState } from 'react';
 import { Loader2, Upload } from 'lucide-react';
 import { Lang, safeImageUrl } from '../data/parsfolioData';
+import { parseJsonResponse } from '../utils/api';
 
 interface AdminImageFieldProps {
   label: string;
@@ -44,16 +45,21 @@ export function AdminImageField({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            Accept: 'application/json',
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ dataUrl: String(reader.result || '') }),
         });
-        const data = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !data.url) {
-          setErr(data.error || (isRtl ? 'آپلود ناموفق بود.' : 'Upload failed.'));
+        const parsed = await parseJsonResponse<{ url?: string; error?: string }>(res);
+        if (parsed.backendUnavailable) {
+          setErr(isRtl ? 'سرور آپلود در این آدرس فعال نیست.' : 'Upload server unavailable.');
           return;
         }
-        onChange(data.url);
+        if (!parsed.ok || !parsed.data?.url) {
+          setErr(parsed.data?.error || (isRtl ? 'آپلود ناموفق بود.' : 'Upload failed.'));
+          return;
+        }
+        onChange(parsed.data.url);
       } catch {
         setErr(isRtl ? 'خطا در ارتباط با سرور.' : 'Upload network error.');
       } finally {
