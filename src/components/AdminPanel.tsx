@@ -6,10 +6,12 @@ import {
   Award,
   Briefcase,
   CheckCircle2,
+  Download,
   FileText,
   Image as ImageIcon,
   Inbox,
   KeyRound,
+  Loader2,
   LogOut,
   Mail,
   MailOpen,
@@ -21,6 +23,7 @@ import {
   Sparkles,
   Trash2,
   Type,
+  Upload,
   Wrench,
 } from 'lucide-react';
 import {
@@ -54,6 +57,15 @@ const inputCls =
 
 const textareaCls =
   'w-full p-3.5 rounded-[10px] bg-[var(--bg-color)] border border-[var(--gray-700)] text-[14px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors resize-y';
+
+const PRESET_LINK_ICONS = [
+  { labelFa: 'تلگرام', labelEn: 'Telegram', src: '/assets/icons/telegram.svg' },
+  { labelFa: 'اینستاگرام', labelEn: 'Instagram', src: '/assets/icons/instagram.svg' },
+  { labelFa: 'لینکدین', labelEn: 'LinkedIn', src: '/assets/icons/linkedin.svg' },
+  { labelFa: 'ایمیل', labelEn: 'Email', src: '/assets/icons/at.svg' },
+  { labelFa: 'پالت', labelEn: 'Palette', src: '/assets/icons/palette.svg' },
+  { labelFa: 'قلم', labelEn: 'Pen', src: '/assets/icons/pen-nib.svg' },
+] as const;
 
 export function AdminPanel({
   lang,
@@ -94,6 +106,10 @@ export function AdminPanel({
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [newUser, setNewUser] = useState('');
+
+  // Resume upload state
+  const [cvUploading, setCvUploading] = useState(false);
+  const [cvErr, setCvErr] = useState('');
 
   useEffect(() => {
     if (!dirty) {
@@ -413,6 +429,79 @@ export function AdminPanel({
     } catch {
       showToast('err', isRtl ? 'خطا در سرور.' : 'Server error.');
     }
+  };
+
+  const handleResumeUpload = (file: File | undefined) => {
+    if (!file) return;
+    if (
+      !['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+    ) {
+      setCvErr(
+        isRtl
+          ? 'فقط فرمت‌های PDF، PNG، JPG و WebP مجاز هستند.'
+          : 'Only PDF, PNG, JPG, and WebP files are allowed.'
+      );
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setCvErr(
+        isRtl
+          ? 'حجم فایل رزومه باید کمتر از ۸ مگابایت باشد.'
+          : 'Resume file must be under 8 MB.'
+      );
+      return;
+    }
+    setCvErr('');
+    setCvUploading(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/admin/upload-resume', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            dataUrl: String(reader.result || ''),
+            fileName: file.name,
+          }),
+        });
+        const parsed = await parseJsonResponse<{
+          url?: string;
+          fileName?: string;
+          error?: string;
+        }>(res);
+        if (parsed.backendUnavailable) {
+          setCvErr(isRtl ? 'سرور آپلود در این آدرس فعال نیست.' : 'Upload server unavailable.');
+          return;
+        }
+        if (!parsed.ok || !parsed.data?.url) {
+          setCvErr(parsed.data?.error || (isRtl ? 'آپلود رزومه ناموفق بود.' : 'Upload failed.'));
+          return;
+        }
+        updateDraft((d) => {
+          d.cvUrl = parsed.data!.url!;
+          d.cvFileName = parsed.data!.fileName || file.name;
+        });
+        showToast(
+          'ok',
+          isRtl
+            ? 'فایل رزومه بارگذاری شد. برای اعمال در سایت دکمه ذخیره تغییرات را بزنید.'
+            : 'Resume uploaded. Click Save Changes to publish it.'
+        );
+      } catch {
+        setCvErr(isRtl ? 'خطا در ارتباط با سرور.' : 'Network error.');
+      } finally {
+        setCvUploading(false);
+      }
+    };
+    reader.onerror = () => {
+      setCvUploading(false);
+      setCvErr(isRtl ? 'خواندن فایل ناموفق بود.' : 'Failed to read file.');
+    };
+    reader.readAsDataURL(file);
   };
 
   const unreadCount = messages.filter((m) => !m.read).length;
@@ -791,6 +880,89 @@ export function AdminPanel({
               previewClass="w-20 h-24"
             />
 
+            {/* Resume File Upload */}
+            <div className="p-4 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)] flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[14px] font-semibold">
+                  {isRtl ? 'فایل رزومه (PDF یا تصویر)' : 'Resume / CV File (PDF or Image)'}
+                </label>
+                {draft.cvUrl && (
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={safeHref(draft.cvUrl)}
+                      download={draft.cvFileName || 'resume'}
+                      target={draft.cvUrl.startsWith('http') ? '_blank' : undefined}
+                      rel={draft.cvUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      className="h-8 px-3 rounded-full border border-[var(--primary-color)] text-[var(--primary-color)] text-[12px] inline-flex items-center gap-1.5 hover:bg-[var(--primary-color)]/10 transition-colors"
+                    >
+                      <Download size={13} />
+                      <span>{draft.cvFileName || (isRtl ? 'دانلود فایل فعلی' : 'Download current')}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraft((d) => {
+                          d.cvUrl = '';
+                          d.cvFileName = '';
+                        })
+                      }
+                      title={isRtl ? 'حذف فایل رزومه' : 'Remove resume'}
+                      className="w-8 h-8 rounded-full border border-[var(--gray-700)] flex items-center justify-center text-red-400 cursor-pointer hover:bg-red-500/10"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={draft.cvUrl || ''}
+                  onChange={(e) =>
+                    updateDraft((d) => {
+                      d.cvUrl = e.target.value;
+                    })
+                  }
+                  placeholder={isRtl ? 'لینک مستقیم فایل رزومه یا با دکمه زیر آپلود کنید' : 'https://... or upload below'}
+                  className={inputCls}
+                />
+                <label className="h-11 px-5 rounded-full pf-bevel inline-flex items-center justify-center gap-2 text-[13px] font-semibold cursor-pointer hover:text-[var(--primary-color)] transition-colors whitespace-nowrap shrink-0">
+                  {cvUploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                  <span>
+                    {cvUploading
+                      ? isRtl
+                        ? 'در حال آپلود...'
+                        : 'Uploading...'
+                      : isRtl
+                      ? 'آپلود فایل رزومه'
+                      : 'Upload CV'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      handleResumeUpload(file);
+                    }}
+                    className="hidden"
+                    disabled={cvUploading}
+                  />
+                </label>
+              </div>
+              {cvErr ? (
+                <span className="text-[12px] text-red-400">{cvErr}</span>
+              ) : (
+                <span className="text-[12px] opacity-65">
+                  {isRtl
+                    ? 'حداکثر حجم مجاز: ۸ مگابایت (PDF، PNG، JPG، WebP). با کلیک روی دکمه «فایل رزومه» در صفحه اصلی، این فایل دانلود می‌شود.'
+                    : 'Max size: 8 MB (PDF, PNG, JPG, WebP). Clicking the Hero CV button downloads this file.'}
+                </span>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {(
                 [
@@ -865,37 +1037,80 @@ export function AdminPanel({
               </div>
             </div>
 
-            {/* 4 Info Boxes */}
-            <div className="flex flex-col gap-3 pt-3 border-t border-[var(--gray-700)]">
-              <div className="text-[15px] font-semibold">
-                {isRtl ? 'کارت‌های اطلاعات کوتاه (۴ مورد)' : 'About Info Pills'}
+            {/* Info Boxes (add / remove) */}
+            <div className="flex flex-col gap-3 pt-4 border-t border-[var(--gray-700)]">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-[15px] font-semibold">
+                  {isRtl ? 'کارت‌های اطلاعات کوتاه' : 'About Info Pills'}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraft((d) => {
+                      d.siteInfo[langKey].infoBoxes.push({
+                        title: langKey === 'fa' ? 'عنوان جدید' : 'New Label',
+                        value: langKey === 'fa' ? 'مقدار' : 'Value',
+                      });
+                    })
+                  }
+                  className="h-9 px-3.5 rounded-full pf-bevel text-[13px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus size={14} /> {isRtl ? 'افزودن' : 'Add'}
+                </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {draft.siteInfo[langKey].infoBoxes.map((box, idx) => (
-                  <div key={idx} className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={box.title}
-                      onChange={(e) =>
-                        updateDraft((d) => {
-                          d.siteInfo[langKey].infoBoxes[idx].title = e.target.value;
-                        })
-                      }
-                      className={inputCls}
-                    />
-                    <input
-                      type="text"
-                      value={box.value}
-                      onChange={(e) =>
-                        updateDraft((d) => {
-                          d.siteInfo[langKey].infoBoxes[idx].value = e.target.value;
-                        })
-                      }
-                      className={inputCls}
-                    />
-                  </div>
-                ))}
-              </div>
+              {draft.siteInfo[langKey].infoBoxes.length === 0 ? (
+                <p className="text-[13px] opacity-65 py-2">
+                  {isRtl
+                    ? 'موردی ثبت نشده است. با دکمه افزودن کارت جدید بسازید.'
+                    : 'No info pills yet. Click Add to create one.'}
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {draft.siteInfo[langKey].infoBoxes.map((box, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3.5 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)] flex flex-col sm:flex-row gap-2.5"
+                    >
+                      <input
+                        type="text"
+                        placeholder={isRtl ? 'عنوان' : 'Label'}
+                        value={box.title}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.siteInfo[langKey].infoBoxes[idx].title = e.target.value;
+                          })
+                        }
+                        className={inputCls}
+                      />
+                      <div className="flex gap-2 flex-1">
+                        <input
+                          type="text"
+                          placeholder={isRtl ? 'مقدار' : 'Value'}
+                          value={box.value}
+                          onChange={(e) =>
+                            updateDraft((d) => {
+                              d.siteInfo[langKey].infoBoxes[idx].value = e.target.value;
+                            })
+                          }
+                          className={inputCls}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDraft((d) => {
+                              d.siteInfo[langKey].infoBoxes.splice(idx, 1);
+                            })
+                          }
+                          title={isRtl ? 'حذف کارت' : 'Delete pill'}
+                          className="w-11 h-11 shrink-0 rounded-[10px] border border-[var(--gray-700)] flex items-center justify-center text-red-400 cursor-pointer hover:bg-red-500/10"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -1494,30 +1709,262 @@ export function AdminPanel({
 
             {/* Contact channels */}
             <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-4">
-              <h2 className="text-[19px] font-semibold text-[var(--primary-color)] border-b border-[var(--gray-700)] pb-3">
-                {isRtl ? 'راه‌های ارتباطی' : 'Contact Channels'}
-              </h2>
-              {draft.contactChannels.map((ch, idx) => (
-                <div key={ch.id} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input className={inputCls} value={ch.labelFa} onChange={(e) => updateDraft((d) => { d.contactChannels[idx].labelFa = e.target.value; })} />
-                  <input className={inputCls} dir="ltr" value={ch.value} onChange={(e) => updateDraft((d) => { d.contactChannels[idx].value = e.target.value; })} />
-                  <input className={inputCls} dir="ltr" value={ch.href} onChange={(e) => updateDraft((d) => { d.contactChannels[idx].href = e.target.value; })} />
-                </div>
-              ))}
+              <div className="flex items-center justify-between border-b border-[var(--gray-700)] pb-3">
+                <h2 className="text-[19px] font-semibold text-[var(--primary-color)]">
+                  {isRtl ? 'راه‌های ارتباطی' : 'Contact Channels'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraft((d) => {
+                      d.contactChannels.push({
+                        id: `contact-${Date.now()}`,
+                        labelFa: 'راه ارتباطی جدید',
+                        labelEn: 'New Channel',
+                        value: '@username',
+                        href: 'https://example.com',
+                        icon: '/assets/icons/at.svg',
+                      });
+                    })
+                  }
+                  className="h-9 px-3.5 rounded-full pf-bevel text-[13px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus size={14} /> {isRtl ? 'افزودن' : 'Add'}
+                </button>
+              </div>
+              {draft.contactChannels.length === 0 ? (
+                <p className="text-[13px] opacity-65 py-2">
+                  {isRtl ? 'هیچ راه ارتباطی ثبت نشده است.' : 'No contact channels yet.'}
+                </p>
+              ) : (
+                draft.contactChannels.map((ch, idx) => (
+                  <div
+                    key={ch.id}
+                    className="p-4 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)] flex flex-col gap-3"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        className={inputCls}
+                        placeholder={isRtl ? 'عنوان (فا)' : 'Label (FA)'}
+                        value={ch.labelFa}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.contactChannels[idx].labelFa = e.target.value;
+                          })
+                        }
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          className={inputCls}
+                          dir="ltr"
+                          placeholder="Label (EN)"
+                          value={ch.labelEn}
+                          onChange={(e) =>
+                            updateDraft((d) => {
+                              d.contactChannels[idx].labelEn = e.target.value;
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDraft((d) => {
+                              d.contactChannels.splice(idx, 1);
+                            })
+                          }
+                          title={isRtl ? 'حذف راه ارتباطی' : 'Delete channel'}
+                          className="w-11 h-11 shrink-0 rounded-[10px] border border-[var(--gray-700)] flex items-center justify-center text-red-400 cursor-pointer hover:bg-red-500/10"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                      <input
+                        className={inputCls}
+                        dir="ltr"
+                        placeholder={isRtl ? 'مقدار نمایشی (مثال: @name)' : 'Display value'}
+                        value={ch.value}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.contactChannels[idx].value = e.target.value;
+                          })
+                        }
+                      />
+                      <input
+                        className={inputCls}
+                        dir="ltr"
+                        placeholder={isRtl ? 'لینک (https://... یا mailto:...)' : 'Link URL'}
+                        value={ch.href}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.contactChannels[idx].href = e.target.value;
+                          })
+                        }
+                      />
+                    </div>
+                    <AdminImageField
+                      label={isRtl ? 'آیکون راه ارتباطی' : 'Channel Icon'}
+                      value={ch.icon}
+                      onChange={(url) =>
+                        updateDraft((d) => {
+                          d.contactChannels[idx].icon = url;
+                        })
+                      }
+                      token={token}
+                      lang={lang}
+                      previewClass="w-11 h-11"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12px] opacity-65 me-1">
+                        {isRtl ? 'آیکون‌های آماده:' : 'Presets:'}
+                      </span>
+                      {PRESET_LINK_ICONS.map((preset) => (
+                        <button
+                          key={preset.src}
+                          type="button"
+                          onClick={() =>
+                            updateDraft((d) => {
+                              d.contactChannels[idx].icon = preset.src;
+                            })
+                          }
+                          className={`h-8 px-2.5 rounded-full border text-[12px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            ch.icon === preset.src
+                              ? 'border-[var(--primary-color)] text-[var(--primary-color)] bg-[var(--primary-color)]/10'
+                              : 'border-[var(--gray-700)] opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          <img src={preset.src} alt="" className="w-3.5 h-3.5 object-contain opacity-80 dark:invert" />
+                          <span>{isRtl ? preset.labelFa : preset.labelEn}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
             </section>
 
             {/* Social drawer links */}
             <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-4">
-              <h2 className="text-[19px] font-semibold text-[var(--primary-color)] border-b border-[var(--gray-700)] pb-3">
-                {isRtl ? 'لینک‌های شبکه‌های اجتماعی (پنل کناری)' : 'Social Drawer Links'}
-              </h2>
-              {draft.socialLinks.map((soc, idx) => (
-                <div key={soc.id} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input className={inputCls} value={soc.labelFa} onChange={(e) => updateDraft((d) => { d.socialLinks[idx].labelFa = e.target.value; })} />
-                  <input className={inputCls} dir="ltr" value={soc.labelEn} onChange={(e) => updateDraft((d) => { d.socialLinks[idx].labelEn = e.target.value; })} />
-                  <input className={inputCls} dir="ltr" value={soc.href} onChange={(e) => updateDraft((d) => { d.socialLinks[idx].href = e.target.value; })} />
-                </div>
-              ))}
+              <div className="flex items-center justify-between border-b border-[var(--gray-700)] pb-3">
+                <h2 className="text-[19px] font-semibold text-[var(--primary-color)]">
+                  {isRtl ? 'لینک‌های شبکه‌های اجتماعی (پنل کناری)' : 'Social Drawer Links'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraft((d) => {
+                      d.socialLinks.push({
+                        id: `social-${Date.now()}`,
+                        labelFa: 'شبکه جدید',
+                        labelEn: 'New Social',
+                        href: 'https://example.com',
+                        icon: '/assets/icons/telegram.svg',
+                      });
+                    })
+                  }
+                  className="h-9 px-3.5 rounded-full pf-bevel text-[13px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus size={14} /> {isRtl ? 'افزودن' : 'Add'}
+                </button>
+              </div>
+              {draft.socialLinks.length === 0 ? (
+                <p className="text-[13px] opacity-65 py-2">
+                  {isRtl
+                    ? 'هیچ لینکی ثبت نشده است. با دکمه افزودن لینک جدید بسازید.'
+                    : 'No social links yet.'}
+                </p>
+              ) : (
+                draft.socialLinks.map((soc, idx) => (
+                  <div
+                    key={soc.id}
+                    className="p-4 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)] flex flex-col gap-3"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <input
+                        className={inputCls}
+                        placeholder={isRtl ? 'عنوان (فا)' : 'Label (FA)'}
+                        value={soc.labelFa}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.socialLinks[idx].labelFa = e.target.value;
+                          })
+                        }
+                      />
+                      <input
+                        className={inputCls}
+                        dir="ltr"
+                        placeholder="Label (EN)"
+                        value={soc.labelEn}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.socialLinks[idx].labelEn = e.target.value;
+                          })
+                        }
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          className={inputCls}
+                          dir="ltr"
+                          placeholder="https://..."
+                          value={soc.href}
+                          onChange={(e) =>
+                            updateDraft((d) => {
+                              d.socialLinks[idx].href = e.target.value;
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDraft((d) => {
+                              d.socialLinks.splice(idx, 1);
+                            })
+                          }
+                          title={isRtl ? 'حذف لینک' : 'Delete link'}
+                          className="w-11 h-11 shrink-0 rounded-[10px] border border-[var(--gray-700)] flex items-center justify-center text-red-400 cursor-pointer hover:bg-red-500/10"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                    <AdminImageField
+                      label={isRtl ? 'آیکون شبکه اجتماعی' : 'Social Icon'}
+                      value={soc.icon}
+                      onChange={(url) =>
+                        updateDraft((d) => {
+                          d.socialLinks[idx].icon = url;
+                        })
+                      }
+                      token={token}
+                      lang={lang}
+                      previewClass="w-11 h-11"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12px] opacity-65 me-1">
+                        {isRtl ? 'آیکون‌های آماده:' : 'Presets:'}
+                      </span>
+                      {PRESET_LINK_ICONS.map((preset) => (
+                        <button
+                          key={preset.src}
+                          type="button"
+                          onClick={() =>
+                            updateDraft((d) => {
+                              d.socialLinks[idx].icon = preset.src;
+                            })
+                          }
+                          className={`h-8 px-2.5 rounded-full border text-[12px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            soc.icon === preset.src
+                              ? 'border-[var(--primary-color)] text-[var(--primary-color)] bg-[var(--primary-color)]/10'
+                              : 'border-[var(--gray-700)] opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          <img src={preset.src} alt="" className="w-3.5 h-3.5 object-contain opacity-80 dark:invert" />
+                          <span>{isRtl ? preset.labelFa : preset.labelEn}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
             </section>
 
             {/* Credentials + Reset */}

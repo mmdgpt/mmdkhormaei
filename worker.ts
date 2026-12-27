@@ -202,9 +202,13 @@ function sanitizeContentTree(value: unknown, keyName = ''): unknown {
       keyName === 'heroImage' ||
       keyName === 'image' ||
       keyName === 'avatar' ||
-      keyName === 'icon'
+      keyName === 'icon' ||
+      keyName === 'cvUrl'
     ) {
       return isSafeStringUrl(capped, false) ? capped.trim() : '';
+    }
+    if (keyName === 'cvFileName') {
+      return capped.replace(/[\r\n\0/\\]+/g, ' ').trim().slice(0, 140);
     }
     if (keyName === 'href') {
       return isSafeStringUrl(capped, true) ? capped.trim() : '#';
@@ -354,6 +358,28 @@ function detectImageType(
   return null;
 }
 
+function detectResumeType(
+  bytes: Uint8Array,
+  mime: string
+): { ext: string; contentType: string } | null {
+  if (mime === 'application/pdf' && bytes.length >= 5) {
+    const isPdf =
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d;
+    return isPdf ? { ext: 'pdf', contentType: 'application/pdf' } : null;
+  }
+  return detectImageType(bytes, mime);
+}
+
+function cleanDownloadFileName(raw: unknown, ext: string): string {
+  const base = typeof raw === 'string' ? raw.replace(/[\r\n\0/\\"'<>]+/g, ' ').trim() : '';
+  const withoutExt = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim().slice(0, 100);
+  return `${withoutExt || 'resume'}.${ext}`;
+}
+
 function missingKVResponse(): Response {
   return jsonResponse(
     {
@@ -370,11 +396,11 @@ export default {
     const { pathname } = url;
     const method = request.method.toUpperCase();
 
-    // Serve uploaded images stored in KV with strict filename validation
+    // Serve uploaded images and resume files stored in KV with strict filename validation
     if (method === 'GET' && pathname.startsWith('/uploads/')) {
       if (!env.SITE_DATA) return new Response(null, { status: 404 });
       const filename = pathname.slice('/uploads/'.length);
-      if (!/^[a-f0-9-]{8,64}\.(png|jpg|webp|gif)$/.test(filename)) {
+      if (!/^[a-f0-9-]{8,64}\.(png|jpg|webp|gif|pdf)$/.test(filename)) {
         return new Response(null, { status: 400 });
       }
       const result = await env.SITE_DATA.getWithMetadata<{ contentType?: string }>(
@@ -384,21 +410,26 @@ export default {
       if (!result.value) {
         return new Response(null, { status: 404 });
       }
-      const fallbackMime = filename.endsWith('.png')
+      const isPdf = filename.endsWith('.pdf');
+      const fallbackMime = isPdf
+        ? 'application/pdf'
+        : filename.endsWith('.png')
         ? 'image/png'
         : filename.endsWith('.jpg')
         ? 'image/jpeg'
         : filename.endsWith('.webp')
         ? 'image/webp'
         : 'image/gif';
-      return new Response(result.value, {
-        status: 200,
-        headers: {
-          'Content-Type': result.metadata?.contentType || fallbackMime,
-          'X-Content-Type-Options': 'nosniff',
-          'Cache-Control': 'public, max-age=31536000, immutable',
-        },
-      });
+      const headers: Record<string, string> = {
+        'Content-Type': result.metadata?.contentType || fallbackMime,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      };
+      if (isPdf || url.searchParams.get('download') === '1') {
+        const ext = filename.split('.').pop() || 'bin';
+        headers['Content-Disposition'] = `attachment; filename="resume.${ext}"`;
+      }
+      return new Response(result.value, { status: 200, headers });
     }
 
     // Public: read site content
@@ -650,6 +681,40 @@ export default {
           metadata: { contentType: detected.contentType },
         });
         return jsonResponse({ ok: true, url: `/uploads/${filename}` }, 201);
+      }
+
+      if (pathname === '/api/admin/upload-resume' && method === 'POST') {
+        const parsed = await readJsonBody(request, 12 * 1024 * 1024);
+        if (!parsed.ok) return parsed.response;
+        const dataUrl = typeof parsed.body.dataUrl === 'string' ? parsed.body.dataUrl : '';
+        const match = /^data:(application\/pdf|image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(
+          dataUrl
+        );
+        if (!match) {
+          return jsonResponse(
+            { error: 'Only PDF, PNG, JPG, and WebP resume files are allowed.' },
+            400
+          );
+        }
+        let bytes: Uint8Array;
+        try {
+          bytes = base64ToBytes(match[2]);
+        } catch {
+          return jsonResponse({ error: 'Invalid base64 resume data.' }, 400);
+        }
+        if (bytes.length === 0 || bytes.length > 8 * 1024 * 1024) {
+          return jsonResponse({ error: 'Resume file must be smaller than 8 MB.' }, 400);
+        }
+        const detected = detectResumeType(bytes, match[1]);
+        if (!detected) {
+          return jsonResponse({ error: 'Invalid or corrupted resume file.' }, 400);
+        }
+        const filename = `${crypto.randomUUID()}.${detected.ext}`;
+        await env.SITE_DATA.put(`${UPLOAD_PREFIX}${filename}`, bytes, {
+          metadata: { contentType: detected.contentType },
+        });
+        const fileName = cleanDownloadFileName(parsed.body.fileName, detected.ext);
+        return jsonResponse({ ok: true, url: `/uploads/${filename}?download=1`, fileName }, 201);
       }
 
       if (pathname === '/api/admin/messages' && method === 'GET') {

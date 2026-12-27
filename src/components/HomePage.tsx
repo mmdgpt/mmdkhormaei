@@ -11,6 +11,7 @@ import {
   Lang,
   PageKey,
   SiteContent,
+  safeHref,
   safeImageUrl,
 } from '../data/parsfolioData';
 import { MaskedIcon } from './MaskedIcon';
@@ -126,20 +127,47 @@ export function HomePage({ lang, content, onNavigate, onOpenArticle }: HomePageP
           </p>
 
           <div className="pf-hero-item" style={staggerStyle(520)}>
-            <button
-              type="button"
-              onClick={() => onNavigate('about')}
-              className="pf-resume-btn"
-            >
-              <span className="pf-resume-label">{t.cvButton}</span>
-              <span className="pf-resume-arrow" aria-hidden="true">
-                {isRtl ? (
-                  <ArrowLeft size={24} strokeWidth={2.5} />
-                ) : (
-                  <ArrowRight size={24} strokeWidth={2.5} />
-                )}
-              </span>
-            </button>
+            {(() => {
+              const cvHref = content.cvUrl ? safeHref(content.cvUrl) : '';
+              const hasCv = Boolean(cvHref && cvHref !== '#');
+              const isExternal = cvHref.startsWith('http://') || cvHref.startsWith('https://');
+              if (hasCv) {
+                return (
+                  <a
+                    href={cvHref}
+                    download={content.cvFileName || 'resume'}
+                    target={isExternal ? '_blank' : undefined}
+                    rel={isExternal ? 'noopener noreferrer' : undefined}
+                    className="pf-resume-btn no-underline"
+                  >
+                    <span className="pf-resume-label">{t.cvButton}</span>
+                    <span className="pf-resume-arrow" aria-hidden="true">
+                      {isRtl ? (
+                        <ArrowLeft size={24} strokeWidth={2.5} />
+                      ) : (
+                        <ArrowRight size={24} strokeWidth={2.5} />
+                      )}
+                    </span>
+                  </a>
+                );
+              }
+              return (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('about')}
+                  className="pf-resume-btn"
+                >
+                  <span className="pf-resume-label">{t.cvButton}</span>
+                  <span className="pf-resume-arrow" aria-hidden="true">
+                    {isRtl ? (
+                      <ArrowLeft size={24} strokeWidth={2.5} />
+                    ) : (
+                      <ArrowRight size={24} strokeWidth={2.5} />
+                    )}
+                  </span>
+                </button>
+              );
+            })()}
           </div>
         </div>
       </section>

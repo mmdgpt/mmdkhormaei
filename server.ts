@@ -128,8 +128,11 @@ function isSafeStringUrl(value: string, allowMailto: boolean): boolean {
 function sanitizeContentTree(value: unknown, keyName = ''): unknown {
   if (typeof value === 'string') {
     const capped = value.slice(0, 6000);
-    if (keyName === 'heroImage' || keyName === 'image' || keyName === 'avatar' || keyName === 'icon') {
+    if (keyName === 'heroImage' || keyName === 'image' || keyName === 'avatar' || keyName === 'icon' || keyName === 'cvUrl') {
       return isSafeStringUrl(capped, false) ? capped.trim() : '';
+    }
+    if (keyName === 'cvFileName') {
+      return capped.replace(/[\r\n\0/\\]+/g, ' ').trim().slice(0, 140);
     }
     if (keyName === 'href') {
       return isSafeStringUrl(capped, true) ? capped.trim() : '#';
@@ -207,16 +210,65 @@ function detectImageExtension(buffer: Buffer, mime: string): string | null {
   return null;
 }
 
+function detectResumeExtension(buffer: Buffer, mime: string): string | null {
+  if (mime === 'application/pdf' && buffer.length >= 5) {
+    if (buffer.subarray(0, 5).toString('ascii') === '%PDF-') return 'pdf';
+    return null;
+  }
+  return detectImageExtension(buffer, mime);
+}
+
+function cleanDownloadFileName(raw: unknown, ext: string): string {
+  const base = typeof raw === 'string' ? raw.replace(/[\r\n\0/\\"'<>]+/g, ' ').trim() : '';
+  const withoutExt = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim().slice(0, 100);
+  return `${withoutExt || 'resume'}.${ext}`;
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+
+  // Protected: upload validated resume file (PDF, PNG, JPG, WebP; max 8MB)
+  // Mounted before the global 6mb JSON parser so other routes keep the tighter limit.
+  app.post('/api/admin/upload-resume', requireAdmin, express.json({ limit: '12mb' }), (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
+    const match = /^data:(application\/pdf|image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(
+      dataUrl
+    );
+    if (!match) {
+      res.status(400).json({ error: 'Only PDF, PNG, JPG, and WebP resume files are allowed.' });
+      return;
+    }
+    const mime = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    if (buffer.length === 0 || buffer.length > 8 * 1024 * 1024) {
+      res.status(400).json({ error: 'Resume file must be smaller than 8 MB.' });
+      return;
+    }
+    const ext = detectResumeExtension(buffer, mime);
+    if (!ext) {
+      res.status(400).json({ error: 'Invalid or corrupted resume file.' });
+      return;
+    }
+    const filename = `${crypto.randomUUID()}.${ext}`;
+    const targetPath = path.resolve(UPLOADS_DIR, filename);
+    if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+      res.status(400).json({ error: 'Invalid upload destination.' });
+      return;
+    }
+    fs.writeFileSync(targetPath, buffer);
+    const fileName = cleanDownloadFileName(body?.fileName, ext);
+    res.status(201).json({ ok: true, url: `/uploads/${filename}?download=1`, fileName });
+  });
+
   app.use(express.json({ limit: '6mb' }));
 
-  // Safely serve uploaded images with strict path confinement
+  // Safely serve uploaded images and resume files with strict path confinement
   app.get('/uploads/:filename', (req, res) => {
     const name = req.params.filename;
-    if (!/^[a-f0-9-]{8,64}\.(png|jpg|webp|gif)$/.test(name)) {
+    if (!/^[a-f0-9-]{8,64}\.(png|jpg|webp|gif|pdf)$/.test(name)) {
       res.status(400).end();
       return;
     }
@@ -227,6 +279,11 @@ async function startServer() {
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    const isPdf = name.endsWith('.pdf');
+    if (isPdf || req.query.download === '1') {
+      const ext = path.extname(name).slice(1) || 'bin';
+      res.setHeader('Content-Disposition', `attachment; filename="resume.${ext}"`);
+    }
     res.sendFile(resolved);
   });
 

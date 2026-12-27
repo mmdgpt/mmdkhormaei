@@ -144,14 +144,15 @@ export function FloatingControls({
         </button>
       </div>
 
-      {/* Edge-Docked Pull-Out Social Links Drawer (hidden on very small mobile to avoid clutter) */}
-      <div
-        className={`hidden sm:flex fixed top-1/2 -translate-y-1/2 z-30 items-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isRtl
-            ? `right-0 flex-row-reverse ${socialOpen ? 'translate-x-0' : 'translate-x-[68px]'}`
-            : `left-0 flex-row ${socialOpen ? 'translate-x-0' : '-translate-x-[68px]'}`
-        }`}
-      >
+      {/* Edge-Docked Pull-Out Social Links Drawer (hidden on very small mobile or when empty) */}
+      {socialLinks.length > 0 && (
+        <div
+          className={`hidden sm:flex fixed top-1/2 -translate-y-1/2 z-30 items-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isRtl
+              ? `right-0 flex-row-reverse ${socialOpen ? 'translate-x-0' : 'translate-x-[68px]'}`
+              : `left-0 flex-row ${socialOpen ? 'translate-x-0' : '-translate-x-[68px]'}`
+          }`}
+        >
         {/* Slide-out icon bar */}
         <div
           className={`w-[68px] py-2 flex flex-col items-center justify-center ${
@@ -207,7 +208,8 @@ export function FloatingControls({
             />
           )}
         </button>
-      </div>
+        </div>
+      )}
     </>
   );
 }

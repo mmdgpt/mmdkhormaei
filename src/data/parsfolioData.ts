@@ -168,6 +168,8 @@ export interface SiteContent {
     en: SiteStrings;
   };
   heroImage: string;
+  cvUrl?: string;
+  cvFileName?: string;
   experiences: ExperienceItem[];
   skills: SkillItem[];
   reviews: ReviewItem[];
@@ -320,6 +322,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     },
   },
   heroImage: '/assets/images/PHimg.webp',
+  cvUrl: '',
+  cvFileName: '',
   experiences: [
     {
       dateFa: '۱۳۹۵ – ۱۳۹۶',
