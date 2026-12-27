@@ -22,6 +22,45 @@ import {
 import { parseJsonResponse } from './utils/api';
 
 const DEFAULT_COLOR = PALETTE_COLORS[0].hex;
+const CONTENT_CACHE_KEY = 'pf-content-cache';
+
+function isValidSiteContent(data: unknown): data is SiteContent {
+  if (!data || typeof data !== 'object') return false;
+  const candidate = data as Partial<SiteContent>;
+  return Boolean(candidate.siteInfo?.fa && candidate.siteInfo?.en);
+}
+
+function readEmbeddedContent(): SiteContent | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.getElementById('pf-initial-content');
+  if (!el?.textContent) return null;
+  try {
+    const parsed = JSON.parse(el.textContent) as unknown;
+    return isValidSiteContent(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function readCachedContent(): SiteContent | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CONTENT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return isValidSiteContent(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedContent(data: SiteContent): void {
+  try {
+    localStorage.setItem(CONTENT_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
 
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
@@ -36,7 +75,13 @@ function isAdminLocation(): boolean {
 export default function App() {
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isAdminLocation());
   const [activePage, setActivePage] = useState<PageKey>('home');
-  const [content, setContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [initialBoot] = useState<SiteContent | null>(
+    () => readEmbeddedContent() || readCachedContent()
+  );
+  const [content, setContent] = useState<SiteContent>(
+    () => initialBoot ?? DEFAULT_SITE_CONTENT
+  );
+  const [contentReady, setContentReady] = useState<boolean>(() => Boolean(initialBoot));
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
 
@@ -68,18 +113,27 @@ export default function App() {
     }
   });
 
-  // Load persisted site content from backend
+  // Load persisted site content from backend and keep local cache fresh
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/content', { headers: { Accept: 'application/json' } })
+    fetch('/api/content', {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
       .then((res) => parseJsonResponse<SiteContent>(res))
       .then((parsed) => {
-        if (!cancelled && parsed.ok && parsed.data?.siteInfo?.fa && parsed.data?.siteInfo?.en) {
+        if (!cancelled && parsed.ok && isValidSiteContent(parsed.data)) {
           setContent(parsed.data);
+          saveCachedContent(parsed.data);
         }
       })
       .catch(() => {
-        // Keep bundled defaults if offline
+        // Keep embedded, cached, or default content if offline
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setContentReady(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -128,6 +182,7 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
+    if (!contentReady) return;
     const siteTitle = content.siteInfo[lang]?.brand?.trim();
     if (siteTitle) {
       document.title = siteTitle;
@@ -156,7 +211,7 @@ export default function App() {
     } else {
       managedLinks.forEach((el) => el.remove());
     }
-  }, [content.siteInfo, content.siteIcon, lang]);
+  }, [content.siteInfo, content.siteIcon, contentReady, lang]);
 
   const handleNavigate = (page: PageKey) => {
     setActivePage(page);
@@ -171,7 +226,24 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
+  const handleContentSaved = (updated: SiteContent) => {
+    setContent(updated);
+    saveCachedContent(updated);
+  };
+
   const t = content.siteInfo[lang];
+
+  if (!contentReady) {
+    return (
+      <div className="relative min-h-screen flex items-center justify-center bg-[var(--bg-color)]">
+        <DotBackground isDark={isDark} />
+        <div
+          className="relative z-10 w-9 h-9 rounded-full border-2 border-[var(--gray-700)] border-t-[var(--primary-color)] animate-spin"
+          aria-label={lang === 'fa' ? 'در حال بارگذاری...' : 'Loading...'}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen flex flex-col">
@@ -182,7 +254,7 @@ export default function App() {
           <AdminPanel
             lang={lang}
             content={content}
-            onContentSaved={setContent}
+            onContentSaved={handleContentSaved}
             onExitAdmin={exitAdmin}
           />
         ) : (

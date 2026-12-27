@@ -163,6 +163,48 @@ function sanitizeContentTree(value: unknown, keyName = ''): unknown {
   return '';
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function serializeForScriptTag(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function injectInitialContentHtml(html: string, content: SiteContent): string {
+  let out = html;
+  const brandFa = content.siteInfo?.fa?.brand?.trim();
+  if (brandFa) {
+    const escapedTitle = escapeHtmlAttr(brandFa);
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapedTitle}</title>`);
+    out = out.replace(
+      /<meta\s+property=["']og:title["'][^>]*>/i,
+      () => `<meta property="og:title" content="${escapedTitle}" />`
+    );
+  }
+  const rawIcon = typeof content.siteIcon === 'string' ? content.siteIcon.trim() : '';
+  const iconTags =
+    rawIcon && isSafeStringUrl(rawIcon, false)
+      ? `<link rel="icon" href="${escapeHtmlAttr(rawIcon)}" data-pf-favicon="true" />\n    <link rel="apple-touch-icon" href="${escapeHtmlAttr(rawIcon)}" data-pf-favicon="true" />`
+      : '';
+  const payloadScript = `<script id="pf-initial-content" type="application/json">${serializeForScriptTag(content)}</script>`;
+  const injection = [iconTags, payloadScript].filter(Boolean).join('\n    ');
+  if (out.includes('</head>')) {
+    out = out.replace('</head>', () => `    ${injection}\n  </head>`);
+  }
+  return out;
+}
+
 function getBearerToken(req: Request): string {
   const auth = req.headers.authorization || '';
   if (!auth.startsWith('Bearer ')) return '';
@@ -303,6 +345,7 @@ async function startServer() {
   // Public: read site content
   app.get('/api/content', (_req, res) => {
     const saved = readJson<SiteContent | null>(CONTENT_FILE, null);
+    res.setHeader('Cache-Control', 'no-store');
     res.json(saved ?? DEFAULT_SITE_CONTENT);
   });
 
@@ -577,15 +620,51 @@ async function startServer() {
 
   if (IS_PROD) {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    app.use(express.static(distDir, { index: false }));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      const saved = readJson<SiteContent | null>(CONTENT_FILE, null) ?? DEFAULT_SITE_CONTENT;
+      const rawHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+      const html = injectInitialContentHtml(rawHtml, saved);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(html);
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
+    });
+    const devIndexPath = path.resolve(__dirname, 'index.html');
+    app.use(async (req, res, next) => {
+      const pathname = req.path || '/';
+      const accept = req.headers.accept || '';
+      if (
+        req.method !== 'GET' ||
+        pathname.startsWith('/api/') ||
+        pathname.startsWith('/uploads/') ||
+        pathname.startsWith('/@') ||
+        pathname.startsWith('/src/') ||
+        pathname.startsWith('/assets/') ||
+        pathname.startsWith('/node_modules/') ||
+        path.extname(pathname) !== '' ||
+        (!accept.includes('text/html') && !accept.includes('*/*'))
+      ) {
+        next();
+        return;
+      }
+      try {
+        const saved = readJson<SiteContent | null>(CONTENT_FILE, null) ?? DEFAULT_SITE_CONTENT;
+        const rawHtml = fs.readFileSync(devIndexPath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
+        const html = injectInitialContentHtml(transformed, saved);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(200).end(html);
+      } catch (err) {
+        next(err);
+      }
     });
     app.use(vite.middlewares);
   }

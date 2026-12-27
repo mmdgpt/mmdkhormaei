@@ -233,6 +233,48 @@ function sanitizeContentTree(value: unknown, keyName = ''): unknown {
   return '';
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function serializeForScriptTag(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function injectInitialContentHtml(html: string, content: SiteContent): string {
+  let out = html;
+  const brandFa = content.siteInfo?.fa?.brand?.trim();
+  if (brandFa) {
+    const escapedTitle = escapeHtmlAttr(brandFa);
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapedTitle}</title>`);
+    out = out.replace(
+      /<meta\s+property=["']og:title["'][^>]*>/i,
+      () => `<meta property="og:title" content="${escapedTitle}" />`
+    );
+  }
+  const rawIcon = typeof content.siteIcon === 'string' ? content.siteIcon.trim() : '';
+  const iconTags =
+    rawIcon && isSafeStringUrl(rawIcon, false)
+      ? `<link rel="icon" href="${escapeHtmlAttr(rawIcon)}" data-pf-favicon="true" />\n    <link rel="apple-touch-icon" href="${escapeHtmlAttr(rawIcon)}" data-pf-favicon="true" />`
+      : '';
+  const payloadScript = `<script id="pf-initial-content" type="application/json">${serializeForScriptTag(content)}</script>`;
+  const injection = [iconTags, payloadScript].filter(Boolean).join('\n    ');
+  if (out.includes('</head>')) {
+    out = out.replace('</head>', () => `    ${injection}\n  </head>`);
+  }
+  return out;
+}
+
 async function readJsonBody(
   request: Request,
   maxBytes: number
@@ -773,7 +815,24 @@ export default {
       return jsonResponse({ error: 'Not found.' }, 404);
     }
 
-    // Serve static frontend assets and SPA fallback
-    return env.ASSETS.fetch(request);
+    // Serve static frontend assets and SPA fallback with initial CMS data injected into HTML
+    const assetRes = await env.ASSETS.fetch(request);
+    const contentType = assetRes.headers.get('content-type') || '';
+    if (
+      method === 'GET' &&
+      assetRes.ok &&
+      contentType.includes('text/html') &&
+      env.SITE_DATA
+    ) {
+      const saved = (await readKVJson<SiteContent | null>(env.SITE_DATA, KEY_CONTENT, null)) ?? DEFAULT_SITE_CONTENT;
+      const rawHtml = await assetRes.text();
+      const html = injectInitialContentHtml(rawHtml, saved);
+      const headers = new Headers(assetRes.headers);
+      headers.set('Content-Type', 'text/html; charset=utf-8');
+      headers.set('Cache-Control', 'no-store');
+      headers.set('X-Content-Type-Options', 'nosniff');
+      return new Response(html, { status: assetRes.status, headers });
+    }
+    return assetRes;
   },
 };
