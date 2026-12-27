@@ -17,6 +17,7 @@ import {
   PageKey,
   ProjectItem,
   SiteContent,
+  safeImageUrl,
 } from './data/parsfolioData';
 import { parseJsonResponse } from './utils/api';
 
@@ -125,6 +126,37 @@ export default function App() {
       localStorage.setItem('pf-lang', lang);
     } catch {}
   }, [lang]);
+
+  useEffect(() => {
+    const siteTitle = content.siteInfo[lang]?.brand?.trim();
+    if (siteTitle) {
+      document.title = siteTitle;
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      if (ogTitle) {
+        ogTitle.setAttribute('content', siteTitle);
+      }
+    }
+
+    const iconHref = safeImageUrl(content.siteIcon || '');
+    const managedLinks = document.querySelectorAll('link[data-pf-favicon="true"]');
+    if (iconHref) {
+      if (managedLinks.length > 0) {
+        managedLinks.forEach((el) => {
+          (el as HTMLLinkElement).href = iconHref;
+        });
+      } else {
+        (['icon', 'apple-touch-icon'] as const).forEach((rel) => {
+          const link = document.createElement('link');
+          link.rel = rel;
+          link.href = iconHref;
+          link.setAttribute('data-pf-favicon', 'true');
+          document.head.appendChild(link);
+        });
+      }
+    } else {
+      managedLinks.forEach((el) => el.remove());
+    }
+  }, [content.siteInfo, content.siteIcon, lang]);
 
   const handleNavigate = (page: PageKey) => {
     setActivePage(page);

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Download,
   FileText,
+  Globe,
   Image as ImageIcon,
   Inbox,
   KeyRound,
@@ -16,6 +17,7 @@ import {
   Mail,
   MailOpen,
   MessageSquareQuote,
+  Phone,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -31,6 +33,7 @@ import {
   Lang,
   SiteContent,
   safeHref,
+  safeImageUrl,
 } from '../data/parsfolioData';
 import { AdminImageField } from './AdminImageField';
 import { parseJsonResponse } from '../utils/api';
@@ -664,10 +667,13 @@ export function AdminPanel({
     { key: 'reviews', labelFa: 'نظرات مشتریان', labelEn: 'Reviews', icon: MessageSquareQuote },
     { key: 'projects', labelFa: 'گالری پروژه‌ها', labelEn: 'Projects', icon: ImageIcon },
     { key: 'articles', labelFa: 'مقالات', labelEn: 'Articles', icon: FileText },
-    { key: 'settings', labelFa: 'مدارک و تنظیمات', labelEn: 'Licenses & Auth', icon: Award },
+    { key: 'settings', labelFa: 'تنظیمات سایت', labelEn: 'Site Settings', icon: Award },
   ];
 
   const langKey = editLang;
+  const currentBrand =
+    draft.siteInfo[isRtl ? 'fa' : 'en']?.brand?.trim() || (isRtl ? 'پارس فولیو' : 'ParsFolio');
+  const previewSiteIcon = safeImageUrl(draft.siteIcon || '');
 
   return (
     <div className="min-h-screen flex flex-col pb-28">
@@ -675,8 +681,8 @@ export function AdminPanel({
       <header className="sticky top-4 z-40 px-4">
         <div className="max-w-[960px] mx-auto h-16 px-4 sm:px-6 rounded-full pf-glass-pill flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="font-semibold text-[18px] text-[var(--primary-color)] whitespace-nowrap">
-              {isRtl ? 'پنل مدیریت پارس فولیو' : 'ParsFolio Admin'}
+            <span className="font-semibold text-[18px] text-[var(--primary-color)] truncate">
+              {isRtl ? `پنل مدیریت ${currentBrand}` : `${currentBrand} Admin`}
             </span>
             <span className="hidden sm:inline text-[13px] opacity-65 whitespace-nowrap">
               ({adminUser})
@@ -798,13 +804,27 @@ export function AdminPanel({
                             </span>
                           )}
                         </div>
-                        <a
-                          href={safeHref(`mailto:${msg.email}`)}
-                          dir="ltr"
-                          className="text-[13px] opacity-75 hover:text-[var(--primary-color)]"
-                        >
-                          {msg.email}
-                        </a>
+                        <div className="flex flex-wrap items-center gap-3 text-[13px] opacity-80">
+                          {msg.phone && (
+                            <a
+                              href={safeHref(`tel:${msg.phone.replace(/[^\d+]/g, '')}`)}
+                              dir="ltr"
+                              className="inline-flex items-center gap-1 text-[var(--primary-color)] hover:underline"
+                            >
+                              <Phone size={12} />
+                              <span>{msg.phone}</span>
+                            </a>
+                          )}
+                          {msg.email && (
+                            <a
+                              href={safeHref(`mailto:${msg.email}`)}
+                              dir="ltr"
+                              className="hover:text-[var(--primary-color)]"
+                            >
+                              {msg.email}
+                            </a>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -1506,13 +1526,79 @@ export function AdminPanel({
                 className="p-4 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)] flex flex-col gap-3"
               >
                 <AdminImageField
-                  label={isRtl ? 'تصویر پروژه' : 'Project Image'}
+                  label={isRtl ? 'تصویر اصلی (کاور) پروژه' : 'Project Cover Image'}
                   value={proj.image}
                   onChange={(url) => updateDraft((d) => { d.projects[idx].image = url; })}
                   token={token}
                   lang={lang}
                   previewClass="w-24 h-16"
                 />
+
+                {/* Additional slideshow images */}
+                <div className="p-3.5 rounded-[12px] bg-[var(--gray-900)]/60 border border-[var(--gray-700)] flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold opacity-85">
+                      {isRtl ? 'تصاویر اضافی اسلایدشو' : 'Additional Slideshow Images'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraft((d) => {
+                          if (!Array.isArray(d.projects[idx].images)) {
+                            d.projects[idx].images = [];
+                          }
+                          d.projects[idx].images!.push('/assets/images/NK-2.webp');
+                        })
+                      }
+                      className="h-8 px-3 rounded-full pf-bevel text-[12px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus size={13} /> {isRtl ? 'افزودن عکس' : 'Add Slide'}
+                    </button>
+                  </div>
+
+                  {(!proj.images || proj.images.length === 0) ? (
+                    <span className="text-[12px] opacity-60">
+                      {isRtl
+                        ? 'فعلاً فقط تصویر اصلی نمایش داده می‌شود. برای فعال شدن اسلایدشو، عکس اضافه کنید.'
+                        : 'Only the cover image is shown. Add more images to enable the slideshow.'}
+                    </span>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {proj.images.map((extraUrl, imgIdx) => (
+                        <div key={`${proj.id}-slide-${imgIdx}`} className="flex items-start gap-2">
+                          <div className="flex-1 min-w-0">
+                            <AdminImageField
+                              label={isRtl ? `اسلاید ${imgIdx + 2}` : `Slide ${imgIdx + 2}`}
+                              value={extraUrl}
+                              onChange={(url) =>
+                                updateDraft((d) => {
+                                  if (Array.isArray(d.projects[idx].images)) {
+                                    d.projects[idx].images![imgIdx] = url;
+                                  }
+                                })
+                              }
+                              token={token}
+                              lang={lang}
+                              previewClass="w-20 h-14"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft((d) => {
+                                d.projects[idx].images?.splice(imgIdx, 1);
+                              })
+                            }
+                            title={isRtl ? 'حذف تصویر' : 'Remove slide'}
+                            className="mt-6 w-10 h-10 shrink-0 rounded-[10px] border border-[var(--gray-700)] flex items-center justify-center text-red-400 cursor-pointer hover:bg-red-500/10"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input className={inputCls} value={proj.titleFa} onChange={(e) => updateDraft((d) => { d.projects[idx].titleFa = e.target.value; })} />
                   <div className="flex gap-2">
@@ -1648,9 +1734,111 @@ export function AdminPanel({
           </section>
         )}
 
-        {/* === TAB 8: LICENSES, CONTACT & AUTH SETTINGS === */}
+        {/* === TAB 8: SITE IDENTITY, LICENSES, CONTACT & AUTH SETTINGS === */}
         {activeTab === 'settings' && (
           <div className="flex flex-col gap-6">
+            {/* Site Name & Favicon */}
+            <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gray-700)] pb-3">
+                <div className="flex items-center gap-2">
+                  <Globe size={19} className="text-[var(--primary-color)]" />
+                  <h2 className="text-[19px] font-semibold text-[var(--primary-color)]">
+                    {isRtl ? 'نام و آیکون سایت (Favicon)' : 'Site Name & Icon (Favicon)'}
+                  </h2>
+                </div>
+                {draft.siteIcon && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraft((d) => {
+                        d.siteIcon = '';
+                      })
+                    }
+                    className="h-8 px-3 rounded-full border border-[var(--gray-700)] text-[12px] text-red-400 inline-flex items-center gap-1.5 cursor-pointer hover:bg-red-500/10"
+                  >
+                    <Trash2 size={13} />
+                    <span>{isRtl ? 'حذف آیکون' : 'Remove Icon'}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Live Browser Tab Preview */}
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] opacity-65">
+                  {isRtl ? 'پیش‌نمایش در تب مرورگر:' : 'Browser tab preview:'}
+                </span>
+                <div className="inline-flex items-center gap-2.5 max-w-full sm:max-w-[340px] h-10 px-4 rounded-t-[12px] rounded-b-[4px] bg-[var(--bg-color)] border border-[var(--gray-700)] shadow-sm">
+                  {previewSiteIcon ? (
+                    <img
+                      src={previewSiteIcon}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-[3px] object-contain shrink-0"
+                    />
+                  ) : (
+                    <Globe size={14} className="text-[var(--primary-color)] shrink-0 opacity-80" />
+                  )}
+                  <span className="text-[13px] font-medium truncate">{currentBrand}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[13px] font-semibold opacity-85">
+                    {isRtl ? 'نام سایت (فارسی)' : 'Site Name (Persian)'}
+                  </label>
+                  <input
+                    type="text"
+                    className={inputCls}
+                    placeholder={isRtl ? 'مثال: پورتفولیو محمد خرم‌ای' : 'Persian site title'}
+                    value={draft.siteInfo.fa.brand}
+                    onChange={(e) =>
+                      updateDraft((d) => {
+                        d.siteInfo.fa.brand = e.target.value;
+                      })
+                    }
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[13px] font-semibold opacity-85">
+                    {isRtl ? 'نام سایت (انگلیسی)' : 'Site Name (English)'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    className={inputCls}
+                    placeholder="e.g. My Portfolio"
+                    value={draft.siteInfo.en.brand}
+                    onChange={(e) =>
+                      updateDraft((d) => {
+                        d.siteInfo.en.brand = e.target.value;
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <AdminImageField
+                label={isRtl ? 'آیکون سایت (Favicon)' : 'Site Icon (Favicon)'}
+                value={draft.siteIcon || ''}
+                onChange={(url) =>
+                  updateDraft((d) => {
+                    d.siteIcon = url;
+                  })
+                }
+                token={token}
+                lang={lang}
+                previewClass="w-14 h-14"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon,.ico"
+                allowIco
+                hint={
+                  isRtl
+                    ? 'فرمت‌های مجاز: PNG، ICO، JPG، WebP و GIF (بهترین ابعاد: ۶۴×۶۴ یا ۵۱۲×۵۱۲ مربع).'
+                    : 'Allowed: PNG, ICO, JPG, WebP, GIF (recommended: 64×64 or 512×512 square).'
+                }
+              />
+            </section>
+
             <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-4">
               <div className="flex items-center justify-between border-b border-[var(--gray-700)] pb-3">
                 <h2 className="text-[19px] font-semibold text-[var(--primary-color)]">

@@ -2,6 +2,8 @@ import { CSSProperties, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpLeft,
+  ArrowUpRight,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +19,7 @@ import {
 import { MaskedIcon } from './MaskedIcon';
 import { Reveal } from './Reveal';
 import { SectionTitle } from './SectionTitle';
+import { TimelineList } from './TimelineList';
 
 interface HomePageProps {
   lang: Lang;
@@ -202,73 +205,14 @@ export function HomePage({ lang, content, onNavigate, onOpenArticle }: HomePageP
         <section>
           <SectionTitle title={t.timelineTitle} />
 
-          <div className="mt-8 relative" dir="ltr">
-            <div className="flex flex-col">
-              {content.experiences.map((item, idx) => {
-                const isLast = idx === content.experiences.length - 1;
-                const onRightHalf = isRtl ? idx % 2 === 0 : idx % 2 === 1;
-
-                return (
-                  <div
-                    key={`${item.companyEn}-${idx}`}
-                    className={`group relative w-full sm:w-1/2 flex flex-col gap-1 ${
-                      !isLast ? 'pb-10 sm:pb-12' : ''
-                    } ${
-                      onRightHalf
-                        ? 'sm:ml-auto sm:pl-7 sm:items-start sm:text-left'
-                        : 'sm:mr-auto sm:pr-7 sm:items-end sm:text-right'
-                    } ${isRtl ? 'pr-7 sm:pr-0 items-end text-right' : 'pl-7 sm:pl-0 items-start text-left'}`}
-                  >
-                    {!isLast && (
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-2 bottom-[-8px] w-[3px] bg-[var(--gray-700)] transition-colors duration-300 group-hover:bg-[var(--gray-500)] ${
-                          isRtl ? 'right-[6.5px]' : 'left-[6.5px]'
-                        } ${
-                          onRightHalf
-                            ? 'sm:right-auto sm:left-[-1.5px]'
-                            : 'sm:left-auto sm:right-[-1.5px]'
-                        }`}
-                      />
-                    )}
-
-                    <span
-                      aria-hidden="true"
-                      className={`absolute top-1.5 w-4 h-4 rounded-full bg-[var(--gray-700)] flex items-center justify-center transition-all duration-300 group-hover:bg-[var(--primary-color)] group-hover:scale-115 group-hover:shadow-[0_0_0_5px_color-mix(in_srgb,var(--primary-color)_20%,transparent)] z-10 ${
-                        isRtl ? 'right-0' : 'left-0'
-                      } ${
-                        onRightHalf
-                          ? 'sm:right-auto sm:left-[-8px]'
-                          : 'sm:left-auto sm:right-[-8px]'
-                      }`}
-                    >
-                      <span className="w-2 h-2 rounded-full bg-[var(--bg-color)]" />
-                    </span>
-
-                    <span dir={isRtl ? 'rtl' : 'ltr'} className="text-[16px] opacity-80 tabular-nums">
-                      {isRtl ? item.dateFa : item.dateEn}
-                    </span>
-                    <span dir={isRtl ? 'rtl' : 'ltr'} className="text-[19px] font-semibold leading-snug">
-                      {isRtl ? item.positionFa : item.positionEn}
-                    </span>
-                    <div dir={isRtl ? 'rtl' : 'ltr'} className="flex items-center gap-1 text-[17px] opacity-90">
-                      {onRightHalf ? (
-                        <ChevronRight size={16} className="text-[var(--primary-color)] shrink-0 hidden sm:inline-block" />
-                      ) : (
-                        <ChevronLeft size={16} className="text-[var(--primary-color)] shrink-0 hidden sm:inline-block" />
-                      )}
-                      {isRtl ? (
-                        <ChevronLeft size={16} className="text-[var(--primary-color)] shrink-0 sm:hidden" />
-                      ) : (
-                        <ChevronRight size={16} className="text-[var(--primary-color)] shrink-0 sm:hidden" />
-                      )}
-                      <span>{isRtl ? item.companyFa : item.companyEn}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <TimelineList
+            isRtl={isRtl}
+            items={content.experiences.map((item) => ({
+              date: isRtl ? item.dateFa : item.dateEn,
+              title: isRtl ? item.positionFa : item.positionEn,
+              subtitle: isRtl ? item.companyFa : item.companyEn,
+            }))}
+          />
         </section>
       </Reveal>
 
@@ -464,7 +408,7 @@ export function HomePage({ lang, content, onNavigate, onOpenArticle }: HomePageP
                   key={`${article.id}-${safeArticleIdx}`}
                   type="button"
                   onClick={() => onOpenArticle(article)}
-                  className={`group text-start rounded-[16px] bg-[var(--gray-900)] border border-[var(--gray-700)] overflow-hidden flex flex-col cursor-pointer transition-all duration-250 hover:-translate-y-1 hover:border-[var(--primary-color)] pf-card-swap ${
+                  className={`group pf-media-card text-start rounded-[16px] bg-[var(--gray-900)] border border-[var(--gray-700)] overflow-hidden flex flex-col cursor-pointer pf-card-swap ${
                     i === 1 ? 'hidden sm:flex' : 'flex'
                   }`}
                 >
@@ -473,16 +417,23 @@ export function HomePage({ lang, content, onNavigate, onOpenArticle }: HomePageP
                       src={safeImageUrl(article.image)}
                       alt={isRtl ? article.titleFa : article.titleEn}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover grayscale transition-transform duration-500 group-hover:scale-105"
+                      className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.07]"
                     />
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 bg-[var(--primary-color)] opacity-20 group-hover:opacity-35 transition-opacity duration-300 pointer-events-none"
+                      className="absolute inset-0 bg-[var(--primary-color)] opacity-22 group-hover:opacity-10 transition-opacity duration-300 pointer-events-none"
                     />
+                    <span aria-hidden="true" className="pf-media-sheen" />
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-3 end-3 w-9 h-9 rounded-full bg-[var(--primary-color)] text-white flex items-center justify-center opacity-0 translate-y-2 scale-90 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-lg"
+                    >
+                      {isRtl ? <ArrowUpLeft size={18} /> : <ArrowUpRight size={18} />}
+                    </span>
                   </div>
 
                   <div className="py-2.5 px-5 flex flex-col justify-between gap-2.5 flex-1">
-                    <h3 className="text-[16px] font-semibold leading-[1.5] line-clamp-2 min-h-[48px]">
+                    <h3 className="text-[16px] font-semibold leading-[1.5] line-clamp-2 min-h-[48px] transition-colors duration-250 group-hover:text-[var(--primary-color)]">
                       {isRtl ? article.titleFa : article.titleEn}
                     </h3>
                     <div className="flex items-center gap-2 pt-2 border-t border-[var(--gray-500)] text-[14px] opacity-80 tabular-nums">

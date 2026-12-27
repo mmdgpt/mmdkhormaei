@@ -200,7 +200,9 @@ function sanitizeContentTree(value: unknown, keyName = ''): unknown {
     const capped = value.slice(0, 6000);
     if (
       keyName === 'heroImage' ||
+      keyName === 'siteIcon' ||
       keyName === 'image' ||
+      keyName === 'images' ||
       keyName === 'avatar' ||
       keyName === 'icon' ||
       keyName === 'cvUrl'
@@ -355,6 +357,11 @@ function detectImageType(
       return { ext: 'gif', contentType: 'image/gif' };
     }
   }
+  if ((mime === 'image/x-icon' || mime === 'image/vnd.microsoft.icon') && bytes.length >= 6) {
+    if (bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00) {
+      return { ext: 'ico', contentType: 'image/x-icon' };
+    }
+  }
   return null;
 }
 
@@ -400,7 +407,7 @@ export default {
     if (method === 'GET' && pathname.startsWith('/uploads/')) {
       if (!env.SITE_DATA) return new Response(null, { status: 404 });
       const filename = pathname.slice('/uploads/'.length);
-      if (!/^[a-f0-9-]{8,64}\.(png|jpg|webp|gif|pdf)$/.test(filename)) {
+      if (!/^[a-f0-9-]{8,64}\.(png|jpg|webp|gif|ico|pdf)$/.test(filename)) {
         return new Response(null, { status: 400 });
       }
       const result = await env.SITE_DATA.getWithMetadata<{ contentType?: string }>(
@@ -419,6 +426,8 @@ export default {
         ? 'image/jpeg'
         : filename.endsWith('.webp')
         ? 'image/webp'
+        : filename.endsWith('.ico')
+        ? 'image/x-icon'
         : 'image/gif';
       const headers: Record<string, string> = {
         'Content-Type': result.metadata?.contentType || fallbackMime,
@@ -449,14 +458,21 @@ export default {
       if (!parsed.ok) return parsed.response;
       const body = parsed.body;
       const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+      const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : '';
       const email = typeof body.email === 'string' ? body.email.trim().slice(0, 180) : '';
       const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 200) : '';
       const message = typeof body.message === 'string' ? body.message.trim().slice(0, 4000) : '';
 
-      if (!name || !email || !message) {
-        return jsonResponse({ error: 'Name, email, and message are required.' }, 400);
+      if (!name || !phone || !message) {
+        return jsonResponse({ error: 'Name, phone number, and message are required.' }, 400);
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const normalizedPhone = phone
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+      if (!/^[0-9+\-\s()]{6,32}$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, '').length < 6) {
+        return jsonResponse({ error: 'Please provide a valid phone number.' }, 400);
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return jsonResponse({ error: 'Please provide a valid email address.' }, 400);
       }
 
@@ -464,6 +480,7 @@ export default {
       const newMsg: ContactMessage = {
         id: crypto.randomUUID(),
         name,
+        phone,
         email,
         subject,
         message,
@@ -657,11 +674,11 @@ export default {
         const parsed = await readJsonBody(request, 6 * 1024 * 1024);
         if (!parsed.ok) return parsed.response;
         const dataUrl = typeof parsed.body.dataUrl === 'string' ? parsed.body.dataUrl : '';
-        const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(
+        const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif|x-icon|vnd\.microsoft\.icon));base64,([A-Za-z0-9+/=]+)$/.exec(
           dataUrl
         );
         if (!match) {
-          return jsonResponse({ error: 'Only PNG, JPG, WebP, and GIF images are allowed.' }, 400);
+          return jsonResponse({ error: 'Only PNG, JPG, WebP, GIF, and ICO images are allowed.' }, 400);
         }
         let bytes: Uint8Array;
         try {

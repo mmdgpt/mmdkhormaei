@@ -10,11 +10,20 @@ interface ContactPageProps {
   content: SiteContent;
 }
 
+function countPhoneDigits(value: string): number {
+  const normalized = value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  const digits = normalized.replace(/\D/g, '');
+  return digits.length;
+}
+
 export function ContactPage({ lang, content }: ContactPageProps) {
   const isRtl = lang === 'fa';
   const t = content.siteInfo[lang];
 
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -22,9 +31,35 @@ export function ContactPage({ lang, content }: ContactPageProps) {
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const phonePlaceholder = t.fields.phone || (isRtl ? 'شماره تماس' : 'Phone Number');
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !message.trim()) return;
+    if (!name.trim() || !phone.trim() || !message.trim()) {
+      setErrorMsg(
+        isRtl
+          ? 'پر کردن فیلدهای نام و نام خانوادگی، شماره تماس و پیام شما اجباری است.'
+          : 'Full name, phone number, and message are required.'
+      );
+      return;
+    }
+    if (countPhoneDigits(phone) < 6) {
+      setErrorMsg(
+        isRtl
+          ? 'لطفاً یک شماره تماس معتبر وارد کنید.'
+          : 'Please enter a valid phone number.'
+      );
+      return;
+    }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMsg(
+        isRtl
+          ? 'لطفاً یک ایمیل معتبر وارد کنید یا این فیلد را خالی بگذارید.'
+          : 'Please enter a valid email address or leave it blank.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg('');
     setSubmitted(false);
@@ -32,7 +67,13 @@ export function ContactPage({ lang, content }: ContactPageProps) {
       const res = await fetch('/api/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name, email, subject, message }),
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          subject: subject.trim(),
+          message: message.trim(),
+        }),
       });
       const parsed = await parseJsonResponse<{ error?: string }>(res);
       if (parsed.backendUnavailable) {
@@ -51,6 +92,7 @@ export function ContactPage({ lang, content }: ContactPageProps) {
       }
       setSubmitted(true);
       setName('');
+      setPhone('');
       setEmail('');
       setSubject('');
       setMessage('');
@@ -127,41 +169,54 @@ export function ContactPage({ lang, content }: ContactPageProps) {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t.fields.name}
+              placeholder={`${t.fields.name} *`}
               aria-label={t.fields.name}
               className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
             />
             <input
-              type="email"
+              type="tel"
               required
+              dir="ltr"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={`${phonePlaceholder} *`}
+              aria-label={phonePlaceholder}
+              className={`h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors ${
+                isRtl ? 'text-right placeholder:text-right' : 'text-left'
+              }`}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <input
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t.fields.email}
               aria-label={t.fields.email}
               className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
             />
+            <input
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder={t.fields.subject}
+              aria-label={t.fields.subject}
+              className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
+            />
           </div>
-
-          <input
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder={t.fields.subject}
-            aria-label={t.fields.subject}
-            className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
-          />
 
           <textarea
             required
             rows={5}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder={t.fields.message}
+            placeholder={`${t.fields.message} *`}
             aria-label={t.fields.message}
             className="p-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors resize-none"
           />
 
-          <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="submit"
               disabled={submitting}
@@ -170,6 +225,11 @@ export function ContactPage({ lang, content }: ContactPageProps) {
               <span>{submitting ? (isRtl ? 'در حال ارسال...' : 'Sending...') : t.sendLabel}</span>
               <Send size={17} />
             </button>
+            <span className="text-[13px] opacity-65">
+              {isRtl
+                ? 'فیلدهای ستاره‌دار (*) اجباری هستند.'
+                : 'Fields marked with (*) are required.'}
+            </span>
           </div>
         </form>
       </section>

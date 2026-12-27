@@ -147,67 +147,60 @@ export function FloatingControls({
       {/* Edge-Docked Pull-Out Social Links Drawer (hidden on very small mobile or when empty) */}
       {socialLinks.length > 0 && (
         <div
-          className={`hidden sm:flex fixed top-1/2 -translate-y-1/2 z-30 items-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`hidden sm:flex fixed top-1/2 -translate-y-1/2 z-30 items-center gap-2 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isRtl
-              ? `right-0 flex-row-reverse ${socialOpen ? 'translate-x-0' : 'translate-x-[68px]'}`
-              : `left-0 flex-row ${socialOpen ? 'translate-x-0' : '-translate-x-[68px]'}`
+              ? `right-3 flex-row-reverse ${socialOpen ? 'translate-x-0' : 'translate-x-[72px]'}`
+              : `left-3 flex-row ${socialOpen ? 'translate-x-0' : '-translate-x-[72px]'}`
           }`}
         >
-        {/* Slide-out icon bar */}
-        <div
-          className={`w-[68px] py-2 flex flex-col items-center justify-center ${
-            isRtl
-              ? 'rounded-s-2xl pf-bevel-side-rtl'
-              : 'rounded-e-2xl pf-bevel-side-ltr'
-          }`}
-        >
-          {socialLinks.map((item, idx) => {
-            const href = safeHref(item.href);
-            return (
-              <a
-                key={item.id}
-                href={href}
-                target={href.startsWith('http') ? '_blank' : undefined}
-                rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                title={isRtl ? item.labelFa : item.labelEn}
-                aria-label={isRtl ? item.labelFa : item.labelEn}
-                className={`group w-full h-14 flex items-center justify-center transition-colors ${
-                  idx < socialLinks.length - 1 ? 'border-b border-[var(--gray-700)]' : ''
-                }`}
-              >
-                <MaskedIcon
-                  src={safeImageUrl(item.icon)}
-                  size={26}
-                  className="bg-[var(--gray-500)] group-hover:bg-[var(--primary-color)] group-hover:scale-110"
-                />
-              </a>
-            );
-          })}
-        </div>
+          {/* Slide-out rounded icon card */}
+          <div
+            className={`w-[64px] p-1.5 rounded-[22px] pf-bevel shadow-[0_18px_38px_rgba(0,0,0,0.34)] flex flex-col items-center gap-1 transition-opacity duration-300 ${
+              socialOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            {socialLinks.map((item) => {
+              const href = safeHref(item.href);
+              return (
+                <a
+                  key={item.id}
+                  href={href}
+                  target={href.startsWith('http') ? '_blank' : undefined}
+                  rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                  title={isRtl ? item.labelFa : item.labelEn}
+                  aria-label={isRtl ? item.labelFa : item.labelEn}
+                  className="group w-12 h-12 rounded-[16px] flex items-center justify-center transition-all duration-200 hover:bg-[var(--primary-color)]/14 hover:scale-105 active:scale-95"
+                >
+                  <MaskedIcon
+                    src={safeImageUrl(item.icon)}
+                    size={24}
+                    className="bg-[var(--gray-300)] group-hover:bg-[var(--primary-color)]"
+                  />
+                </a>
+              );
+            })}
+          </div>
 
-        {/* Arrow Toggle Tab */}
-        <button
-          type="button"
-          onClick={() => setSocialOpen((prev) => !prev)}
-          aria-label={isRtl ? 'شبکه‌های اجتماعی' : 'Social links'}
-          className={`w-10 h-[72px] flex items-center justify-center cursor-pointer text-[var(--primary-color)] transition-transform ${
-            isRtl
-              ? 'rounded-s-2xl pf-bevel-side-rtl'
-              : 'rounded-e-2xl pf-bevel-side-ltr'
-          }`}
-        >
-          {isRtl ? (
-            <ChevronLeft
-              size={22}
-              className={`transition-transform duration-300 ${socialOpen ? 'rotate-180' : ''}`}
-            />
-          ) : (
-            <ChevronRight
-              size={22}
-              className={`transition-transform duration-300 ${socialOpen ? 'rotate-180' : ''}`}
-            />
-          )}
-        </button>
+          {/* Rounded pill toggle button */}
+          <button
+            type="button"
+            onClick={() => setSocialOpen((prev) => !prev)}
+            aria-label={isRtl ? 'شبکه‌های اجتماعی' : 'Social links'}
+            title={isRtl ? 'شبکه‌های اجتماعی' : 'Social links'}
+            className="w-9 h-[68px] rounded-full pf-bevel pf-bevel-primary shadow-[0_14px_30px_rgba(0,0,0,0.28)] flex items-center justify-center cursor-pointer text-[var(--primary-color)] transition-transform duration-200 hover:scale-105 active:scale-95"
+          >
+            {isRtl ? (
+              <ChevronLeft
+                size={20}
+                className={`transition-transform duration-300 ${socialOpen ? 'rotate-180' : ''}`}
+              />
+            ) : (
+              <ChevronRight
+                size={20}
+                className={`transition-transform duration-300 ${socialOpen ? 'rotate-180' : ''}`}
+              />
+            )}
+          </button>
         </div>
       )}
     </>

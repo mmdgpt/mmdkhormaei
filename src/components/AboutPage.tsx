@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
 import { Lang, LicenseItem, SiteContent, safeImageUrl } from '../data/parsfolioData';
 import { ImageLightbox } from './Modals';
 import { Reveal } from './Reveal';
 import { SectionTitle } from './SectionTitle';
+import { TimelineList } from './TimelineList';
 
 interface AboutPageProps {
   lang: Lang;
@@ -39,73 +39,14 @@ export function AboutPage({ lang, content }: AboutPageProps) {
         <section>
           <SectionTitle title={t.educationTitle} />
 
-          <div className="mt-8 relative" dir="ltr">
-            <div className="flex flex-col">
-              {content.education.map((item, idx) => {
-                const isLast = idx === content.education.length - 1;
-                const onRightHalf = isRtl ? idx % 2 === 0 : idx % 2 === 1;
-
-                return (
-                  <div
-                    key={`${item.degreeEn}-${idx}`}
-                    className={`group relative w-full sm:w-1/2 flex flex-col gap-1 ${
-                      !isLast ? 'pb-10 sm:pb-12' : ''
-                    } ${
-                      onRightHalf
-                        ? 'sm:ml-auto sm:pl-7 sm:items-start sm:text-left'
-                        : 'sm:mr-auto sm:pr-7 sm:items-end sm:text-right'
-                    } ${
-                      isRtl
-                        ? 'pr-7 sm:pr-0 items-end text-right'
-                        : 'pl-7 sm:pl-0 items-start text-left'
-                    }`}
-                  >
-                    {!isLast && (
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-2 bottom-[-8px] w-[3px] bg-[var(--gray-700)] transition-colors duration-300 group-hover:bg-[var(--gray-500)] ${
-                          isRtl ? 'right-[6.5px]' : 'left-[6.5px]'
-                        } ${
-                          onRightHalf
-                            ? 'sm:right-auto sm:left-[-1.5px]'
-                            : 'sm:left-auto sm:right-[-1.5px]'
-                        }`}
-                      />
-                    )}
-
-                    <span
-                      aria-hidden="true"
-                      className={`absolute top-1.5 w-4 h-4 rounded-full bg-[var(--gray-700)] flex items-center justify-center transition-all duration-300 group-hover:bg-[var(--primary-color)] group-hover:scale-115 group-hover:shadow-[0_0_0_5px_color-mix(in_srgb,var(--primary-color)_20%,transparent)] z-10 ${
-                        isRtl ? 'right-0' : 'left-0'
-                      } ${
-                        onRightHalf
-                          ? 'sm:right-auto sm:left-[-8px]'
-                          : 'sm:left-auto sm:right-[-8px]'
-                      }`}
-                    >
-                      <span className="w-2 h-2 rounded-full bg-[var(--bg-color)]" />
-                    </span>
-
-                    <span dir={isRtl ? 'rtl' : 'ltr'} className="text-[16px] opacity-80 tabular-nums">
-                      {isRtl ? item.dateFa : item.dateEn}
-                    </span>
-                    <span dir={isRtl ? 'rtl' : 'ltr'} className="text-[19px] font-semibold leading-snug">
-                      {isRtl ? item.degreeFa : item.degreeEn}
-                    </span>
-                    <div dir={isRtl ? 'rtl' : 'ltr'} className="flex items-center gap-1 text-[16px] opacity-90">
-                      <ChevronLeft
-                        size={16}
-                        className={`text-[var(--primary-color)] shrink-0 ${
-                          onRightHalf ? 'sm:rotate-180' : ''
-                        }`}
-                      />
-                      <span>{isRtl ? item.schoolFa : item.schoolEn}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <TimelineList
+            isRtl={isRtl}
+            items={content.education.map((item) => ({
+              date: isRtl ? item.dateFa : item.dateEn,
+              title: isRtl ? item.degreeFa : item.degreeEn,
+              subtitle: isRtl ? item.schoolFa : item.schoolEn,
+            }))}
+          />
         </section>
       </Reveal>
 
@@ -120,15 +61,16 @@ export function AboutPage({ lang, content }: AboutPageProps) {
                 key={cert.id}
                 type="button"
                 onClick={() => setActiveCert(cert)}
-                className="group text-start rounded-[16px] pf-bevel pf-bevel-primary overflow-hidden flex flex-col cursor-pointer transition-transform duration-200 hover:-translate-y-1"
+                className="group pf-media-card text-start rounded-[16px] pf-bevel pf-bevel-primary overflow-hidden flex flex-col cursor-pointer"
               >
                 <div className="relative aspect-[4/3] overflow-hidden border-b border-[var(--gray-700)] bg-black/20">
                   <img
                     src={safeImageUrl(cert.image)}
                     alt={isRtl ? cert.titleFa : cert.titleEn}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-300 group-hover:scale-105"
+                    className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500 group-hover:scale-[1.06]"
                   />
+                  <span aria-hidden="true" className="pf-media-sheen" />
                 </div>
                 <div className="p-4 flex flex-col gap-1">
                   <h3 className="text-[17px] font-semibold leading-snug">

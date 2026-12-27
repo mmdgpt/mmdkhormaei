@@ -10,6 +10,9 @@ interface AdminImageFieldProps {
   token: string;
   lang: Lang;
   previewClass?: string;
+  accept?: string;
+  allowIco?: boolean;
+  hint?: string;
 }
 
 export function AdminImageField({
@@ -19,6 +22,9 @@ export function AdminImageField({
   token,
   lang,
   previewClass = 'w-16 h-16',
+  accept = 'image/png,image/jpeg,image/webp,image/gif',
+  allowIco = false,
+  hint,
 }: AdminImageFieldProps) {
   const isRtl = lang === 'fa';
   const [uploading, setUploading] = useState(false);
@@ -28,8 +34,20 @@ export function AdminImageField({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-      setErr(isRtl ? 'فقط فرمت‌های PNG، JPG، WebP و GIF مجاز هستند.' : 'Only PNG, JPG, WebP, GIF allowed.');
+    const allowedTypes = allowIco
+      ? ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/x-icon', 'image/vnd.microsoft.icon']
+      : ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    const isIcoName = allowIco && file.name.toLowerCase().endsWith('.ico');
+    if (!allowedTypes.includes(file.type) && !isIcoName) {
+      setErr(
+        allowIco
+          ? isRtl
+            ? 'فقط فرمت‌های PNG، JPG، WebP، GIF و ICO مجاز هستند.'
+            : 'Only PNG, JPG, WebP, GIF, and ICO allowed.'
+          : isRtl
+          ? 'فقط فرمت‌های PNG، JPG، WebP و GIF مجاز هستند.'
+          : 'Only PNG, JPG, WebP, GIF allowed.'
+      );
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
@@ -41,6 +59,10 @@ export function AdminImageField({
     const reader = new FileReader();
     reader.onload = async () => {
       try {
+        let dataUrl = String(reader.result || '');
+        if (isIcoName && /^data:(?:application\/octet-stream|);base64,/.test(dataUrl)) {
+          dataUrl = dataUrl.replace(/^data:[^;]*;base64,/, 'data:image/x-icon;base64,');
+        }
         const res = await fetch('/api/admin/upload', {
           method: 'POST',
           headers: {
@@ -48,7 +70,7 @@ export function AdminImageField({
             Accept: 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ dataUrl: String(reader.result || '') }),
+          body: JSON.stringify({ dataUrl }),
         });
         const parsed = await parseJsonResponse<{ url?: string; error?: string }>(res);
         if (parsed.backendUnavailable) {
@@ -109,7 +131,7 @@ export function AdminImageField({
               <span>{isRtl ? 'آپلود تصویر' : 'Upload Image'}</span>
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
+                accept={accept}
                 onChange={handleFile}
                 className="hidden"
                 disabled={uploading}
@@ -117,6 +139,7 @@ export function AdminImageField({
             </label>
             {err && <span className="text-[12px] text-red-400">{err}</span>}
           </div>
+          {hint && <span className="text-[12px] opacity-65">{hint}</span>}
         </div>
       </div>
     </div>

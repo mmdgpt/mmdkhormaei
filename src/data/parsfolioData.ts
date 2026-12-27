@@ -56,6 +56,7 @@ export interface SiteStrings {
   sentSuccess: string;
   fields: {
     name: string;
+    phone?: string;
     email: string;
     subject: string;
     message: string;
@@ -124,6 +125,7 @@ export interface LicenseItem {
 export interface ProjectItem {
   id: number;
   image: string;
+  images?: string[];
   titleFa: string;
   titleEn: string;
   descFa: string;
@@ -168,6 +170,7 @@ export interface SiteContent {
     en: SiteStrings;
   };
   heroImage: string;
+  siteIcon?: string;
   cvUrl?: string;
   cvFileName?: string;
   experiences: ExperienceItem[];
@@ -186,7 +189,8 @@ export interface SiteContent {
 export interface ContactMessage {
   id: string;
   name: string;
-  email: string;
+  phone?: string;
+  email?: string;
   subject: string;
   message: string;
   createdAt: string;
@@ -201,15 +205,17 @@ export const PROJECT_CATEGORIES = [
   { id: 'logo', fa: 'لوگو', en: 'Logo' },
 ];
 
-export function isSafeUrl(url: string, allowMailto = false): boolean {
+export function isSafeUrl(url: string, allowContactSchemes = false): boolean {
   const trimmed = (url || '').trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
-  if (trimmed.startsWith('#')) return allowMailto;
+  if (trimmed.startsWith('#')) return allowContactSchemes;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return true;
-    if (allowMailto && parsed.protocol === 'mailto:') return true;
+    if (allowContactSchemes && (parsed.protocol === 'mailto:' || parsed.protocol === 'tel:')) {
+      return true;
+    }
     return false;
   } catch {
     return false;
@@ -262,8 +268,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       sentSuccess: 'پیام شما با موفقیت ثبت شد. به‌زودی با شما تماس می‌گیرم.',
       fields: {
         name: 'نام و نام خانوادگی',
-        email: 'ایمیل',
-        subject: 'موضوع',
+        phone: 'شماره تماس',
+        email: 'ایمیل (اختیاری)',
+        subject: 'موضوع (اختیاری)',
         message: 'پیام شما...',
       },
       infoBoxes: [
@@ -309,8 +316,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       sentSuccess: 'Your message has been sent successfully. I will get back to you soon.',
       fields: {
         name: 'Full Name',
-        email: 'Email Address',
-        subject: 'Subject',
+        phone: 'Phone Number',
+        email: 'Email Address (Optional)',
+        subject: 'Subject (Optional)',
         message: 'Your message...',
       },
       infoBoxes: [
@@ -322,6 +330,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     },
   },
   heroImage: '/assets/images/PHimg.webp',
+  siteIcon: '',
   cvUrl: '',
   cvFileName: '',
   experiences: [
