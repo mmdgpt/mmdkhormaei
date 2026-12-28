@@ -1,8 +1,10 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Award,
   Briefcase,
   CheckCircle2,
@@ -26,6 +28,7 @@ import {
   Trash2,
   Type,
   Upload,
+  Users,
   Wrench,
 } from 'lucide-react';
 import {
@@ -46,6 +49,7 @@ type AdminTab =
   | 'experience'
   | 'skills'
   | 'reviews'
+  | 'members'
   | 'projects'
   | 'articles'
   | 'settings';
@@ -667,6 +671,7 @@ export function AdminPanel({
     { key: 'experience', labelFa: 'سوابق و تحصیلات', labelEn: 'Timeline', icon: Briefcase },
     { key: 'skills', labelFa: 'مهارت و خدمات', labelEn: 'Skills & Services', icon: Wrench },
     { key: 'reviews', labelFa: 'نظرات مشتریان', labelEn: 'Reviews', icon: MessageSquareQuote },
+    { key: 'members', labelFa: 'اعضای تیم', labelEn: 'Members', icon: Users },
     { key: 'projects', labelFa: 'گالری پروژه‌ها', labelEn: 'Projects', icon: ImageIcon },
     { key: 'articles', labelFa: 'مقالات', labelEn: 'Articles', icon: FileText },
     { key: 'settings', labelFa: 'تنظیمات سایت', labelEn: 'Site Settings', icon: Award },
@@ -1002,6 +1007,7 @@ export function AdminPanel({
                   ['servicesTitle', isRtl ? 'تیتر خدمات' : 'Services Title'],
                   ['articlesTitle', isRtl ? 'تیتر مقالات' : 'Articles Title'],
                   ['galleryTitle', isRtl ? 'تیتر گالری' : 'Gallery Title'],
+                  ['membersTitle', isRtl ? 'تیتر بخش اعضای تیم' : 'Team Members Title'],
                   ['competenciesTitle', isRtl ? 'تیتر توانمندی‌ها' : 'Competencies Title'],
                   ['educationTitle', isRtl ? 'تیتر تحصیلات' : 'Education Title'],
                   ['licensesTitle', isRtl ? 'تیتر لایسنس‌ها' : 'Licenses Title'],
@@ -1014,7 +1020,7 @@ export function AdminPanel({
                   <label className="text-[13px] font-semibold opacity-80">{label}</label>
                   <input
                     type="text"
-                    value={draft.siteInfo[langKey][field]}
+                    value={draft.siteInfo[langKey][field] || ''}
                     onChange={(e) =>
                       updateDraft((d) => {
                         d.siteInfo[langKey][field] = e.target.value;
@@ -1491,6 +1497,280 @@ export function AdminPanel({
                 />
               </div>
             ))}
+          </section>
+        )}
+
+        {/* === TAB 5.5: TEAM MEMBERS === */}
+        {activeTab === 'members' && (
+          <section className="rounded-[20px] pf-bevel p-5 sm:p-7 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gray-700)] pb-3">
+              <div>
+                <h2 className="text-[19px] font-semibold text-[var(--primary-color)]">
+                  {isRtl ? 'اعضای تیم' : 'Team Members'}
+                </h2>
+                <p className="text-[12px] opacity-65 mt-0.5">
+                  {isRtl
+                    ? 'تصویر هر عضو در قالب عمودی ۳ در ۴ نمایش داده می‌شود (پیشنهاد: ۶۰۰×۸۰۰ پیکسل).'
+                    : 'Each member portrait renders in a vertical 3:4 frame (recommended: 600×800 px).'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updateDraft((d) => {
+                    if (!Array.isArray(d.members)) d.members = [];
+                    d.members.push({
+                      id: `member-${Date.now()}`,
+                      image: '/assets/images/PHimg.webp',
+                      nameFa: 'عضو جدید',
+                      nameEn: 'New Member',
+                      roleFa: 'سمت / تخصص',
+                      roleEn: 'Role / Specialty',
+                      bioFa: '',
+                      bioEn: '',
+                      skillsFa: [],
+                      skillsEn: [],
+                      email: '',
+                      phone: '',
+                      href: '',
+                    });
+                  })
+                }
+                className="h-9 px-3.5 rounded-full pf-bevel text-[13px] inline-flex items-center gap-1 cursor-pointer hover:text-[var(--primary-color)]"
+              >
+                <Plus size={14} /> {isRtl ? 'افزودن عضو' : 'Add Member'}
+              </button>
+            </div>
+
+            {(!draft.members || draft.members.length === 0) ? (
+              <p className="text-[13px] opacity-65 py-4 text-center">
+                {isRtl
+                  ? 'هنوز عضوی ثبت نشده است. با دکمه «افزودن عضو» اولین عضو تیم را اضافه کنید.'
+                  : 'No team members yet. Click "Add Member" to add the first member.'}
+              </p>
+            ) : (
+              draft.members.map((member, idx) => (
+                <div
+                  key={member.id}
+                  className="p-4 rounded-[14px] bg-[var(--bg-color)]/60 border border-[var(--gray-700)] flex flex-col gap-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-[13px] font-semibold text-[var(--primary-color)]">
+                      {isRtl ? `عضو ${idx + 1}: ${member.nameFa}` : `Member ${idx + 1}: ${member.nameEn}`}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() =>
+                          updateDraft((d) => {
+                            if (!d.members || idx === 0) return;
+                            const [moved] = d.members.splice(idx, 1);
+                            d.members.splice(idx - 1, 0, moved);
+                          })
+                        }
+                        title={isRtl ? 'انتقال به بالا' : 'Move up'}
+                        className="w-8 h-8 rounded-[8px] border border-[var(--gray-700)] flex items-center justify-center cursor-pointer disabled:opacity-30 hover:text-[var(--primary-color)]"
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === (draft.members?.length ?? 0) - 1}
+                        onClick={() =>
+                          updateDraft((d) => {
+                            if (!d.members || idx >= d.members.length - 1) return;
+                            const [moved] = d.members.splice(idx, 1);
+                            d.members.splice(idx + 1, 0, moved);
+                          })
+                        }
+                        title={isRtl ? 'انتقال به پایین' : 'Move down'}
+                        className="w-8 h-8 rounded-[8px] border border-[var(--gray-700)] flex items-center justify-center cursor-pointer disabled:opacity-30 hover:text-[var(--primary-color)]"
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDraft((d) => {
+                            d.members?.splice(idx, 1);
+                          })
+                        }
+                        title={isRtl ? 'حذف عضو' : 'Remove member'}
+                        className="w-8 h-8 rounded-[8px] border border-[var(--gray-700)] flex items-center justify-center text-red-400 cursor-pointer hover:bg-red-500/10"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <AdminImageField
+                    label={isRtl ? 'تصویر عضو (عمودی ۳ در ۴)' : 'Member Portrait (3:4 Vertical)'}
+                    value={member.image}
+                    onChange={(url) =>
+                      updateDraft((d) => {
+                        if (d.members?.[idx]) d.members[idx].image = url;
+                      })
+                    }
+                    token={token}
+                    lang={lang}
+                    previewClass="w-20 h-[106px]"
+                    hint={
+                      isRtl
+                        ? 'نسبت تصویر پیشنهادی: ۳:۴ عمودی (مثلاً ۶۰۰×۸۰۰ یا ۹۰۰×۱۲۰۰).'
+                        : 'Recommended ratio: 3:4 portrait (e.g. 600×800 px).'
+                    }
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      className={inputCls}
+                      placeholder={isRtl ? 'نام و نام خانوادگی (فارسی)' : 'Full Name (FA)'}
+                      value={member.nameFa}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].nameFa = e.target.value;
+                        })
+                      }
+                    />
+                    <input
+                      className={inputCls}
+                      placeholder={isRtl ? 'سمت / عنوان شغلی (فارسی)' : 'Role / Title (FA)'}
+                      value={member.roleFa}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].roleFa = e.target.value;
+                        })
+                      }
+                    />
+                    <input
+                      className={inputCls}
+                      dir="ltr"
+                      placeholder="Full Name (EN)"
+                      value={member.nameEn}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].nameEn = e.target.value;
+                        })
+                      }
+                    />
+                    <input
+                      className={inputCls}
+                      dir="ltr"
+                      placeholder="Role / Title (EN)"
+                      value={member.roleEn}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].roleEn = e.target.value;
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <textarea
+                      rows={3}
+                      className={textareaCls}
+                      placeholder={isRtl ? 'معرفی کوتاه (فارسی)' : 'Short Bio (FA)'}
+                      value={member.bioFa}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].bioFa = e.target.value;
+                        })
+                      }
+                    />
+                    <textarea
+                      rows={3}
+                      dir="ltr"
+                      className={textareaCls}
+                      placeholder="Short Bio (EN)"
+                      value={member.bioEn}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].bioEn = e.target.value;
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      className={inputCls}
+                      placeholder={
+                        isRtl
+                          ? 'تخصص‌ها (فارسی، جدا شده با کاما)'
+                          : 'Specialties (FA, comma separated)'
+                      }
+                      value={(member.skillsFa || []).join(', ')}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) {
+                            d.members[idx].skillsFa = e.target.value
+                              .split(/[،,]/)
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                          }
+                        })
+                      }
+                    />
+                    <input
+                      className={inputCls}
+                      dir="ltr"
+                      placeholder="Specialties (EN, comma separated)"
+                      value={(member.skillsEn || []).join(', ')}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) {
+                            d.members[idx].skillsEn = e.target.value
+                              .split(',')
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                          }
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      className={inputCls}
+                      dir="ltr"
+                      type="email"
+                      placeholder={isRtl ? 'ایمیل (اختیاری)' : 'Email (optional)'}
+                      value={member.email || ''}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].email = e.target.value;
+                        })
+                      }
+                    />
+                    <input
+                      className={inputCls}
+                      dir="ltr"
+                      type="tel"
+                      placeholder={isRtl ? 'شماره تماس (اختیاری)' : 'Phone (optional)'}
+                      value={member.phone || ''}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].phone = e.target.value;
+                        })
+                      }
+                    />
+                    <input
+                      className={inputCls}
+                      dir="ltr"
+                      placeholder={isRtl ? 'لینک صفحه / شبکه اجتماعی (اختیاری)' : 'Profile URL (optional)'}
+                      value={member.href || ''}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          if (d.members?.[idx]) d.members[idx].href = e.target.value;
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </section>
         )}
 

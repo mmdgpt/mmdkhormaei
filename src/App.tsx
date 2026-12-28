@@ -8,7 +8,8 @@ import { FloatingControls } from './components/FloatingControls';
 import { GalleryPage } from './components/GalleryPage';
 import { HeaderNav } from './components/HeaderNav';
 import { HomePage } from './components/HomePage';
-import { ArticleModal, ProjectModal } from './components/Modals';
+import { MembersPage } from './components/MembersPage';
+import { ArticleModal, MemberModal, ProjectModal } from './components/Modals';
 import {
   ArticleItem,
   DEFAULT_SITE_CONTENT,
@@ -17,6 +18,7 @@ import {
   PageKey,
   ProjectItem,
   SiteContent,
+  TeamMemberItem,
   safeImageUrl,
 } from './data/parsfolioData';
 import { parseJsonResponse } from './utils/api';
@@ -84,6 +86,7 @@ export default function App() {
   const [contentReady, setContentReady] = useState<boolean>(() => Boolean(initialBoot));
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
+  const [selectedMember, setSelectedMember] = useState<TeamMemberItem | null>(null);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -277,6 +280,13 @@ export default function App() {
                 />
               )}
               {activePage === 'about' && <AboutPage lang={lang} content={content} />}
+              {activePage === 'members' && (
+                <MembersPage
+                  lang={lang}
+                  content={content}
+                  onOpenMember={setSelectedMember}
+                />
+              )}
               {activePage === 'gallery' && (
                 <GalleryPage
                   lang={lang}
@@ -326,6 +336,12 @@ export default function App() {
             lang={lang}
             strings={t}
             onClose={() => setSelectedArticle(null)}
+          />
+          <MemberModal
+            member={selectedMember}
+            lang={lang}
+            strings={t}
+            onClose={() => setSelectedMember(null)}
           />
         </>
       )}

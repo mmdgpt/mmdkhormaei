@@ -1,5 +1,5 @@
 export type Lang = 'fa' | 'en';
-export type PageKey = 'home' | 'about' | 'gallery' | 'articles' | 'contact';
+export type PageKey = 'home' | 'about' | 'members' | 'gallery' | 'articles' | 'contact';
 
 export const PALETTE_COLORS = [
   { id: 'terracotta', hex: '#d14e24', labelFa: 'نارنجی آجری', labelEn: 'Terracotta' },
@@ -12,6 +12,7 @@ export const PALETTE_COLORS = [
 export const NAV_ITEMS: { key: PageKey; labelFa: string; labelEn: string }[] = [
   { key: 'home', labelFa: 'خانه', labelEn: 'Home' },
   { key: 'about', labelFa: 'درباره من', labelEn: 'About' },
+  { key: 'members', labelFa: 'اعضا', labelEn: 'Members' },
   { key: 'gallery', labelFa: 'گالری', labelEn: 'Gallery' },
   { key: 'articles', labelFa: 'مقالات', labelEn: 'Articles' },
   { key: 'contact', labelFa: 'ارتباط با من', labelEn: 'Contact' },
@@ -39,6 +40,7 @@ export interface SiteStrings {
   servicesTitle: string;
   articlesTitle: string;
   galleryTitle: string;
+  membersTitle?: string;
   competenciesTitle: string;
   educationTitle: string;
   licensesTitle: string;
@@ -165,6 +167,22 @@ export interface SocialLinkItem {
   href: string;
 }
 
+export interface TeamMemberItem {
+  id: string;
+  image: string;
+  nameFa: string;
+  nameEn: string;
+  roleFa: string;
+  roleEn: string;
+  bioFa: string;
+  bioEn: string;
+  skillsFa?: string[];
+  skillsEn?: string[];
+  email?: string;
+  phone?: string;
+  href?: string;
+}
+
 export interface SiteContent {
   siteInfo: {
     fa: SiteStrings;
@@ -181,6 +199,7 @@ export interface SiteContent {
   competencies: CompetencyItem[];
   education: EducationItem[];
   licenses: LicenseItem[];
+  members?: TeamMemberItem[];
   projects: ProjectItem[];
   articles: ArticleItem[];
   contactChannels: ContactChannelItem[];
@@ -264,6 +283,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       servicesTitle: 'خدمات',
       articlesTitle: 'مقالات',
       galleryTitle: 'نمونه کار‌ها',
+      membersTitle: 'اعضای تیم',
       competenciesTitle: 'توانمندی‌ها',
       educationTitle: 'تحصیلات',
       licensesTitle: 'لایسنس‌ها',
@@ -295,6 +315,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       navLabels: {
         home: 'خانه',
         about: 'درباره من',
+        members: 'اعضا',
         gallery: 'گالری',
         articles: 'مقالات',
         contact: 'ارتباط با من',
@@ -319,6 +340,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       servicesTitle: 'Specialties',
       articlesTitle: 'Articles',
       galleryTitle: 'Portfolio',
+      membersTitle: 'Team Members',
       competenciesTitle: 'Competencies',
       educationTitle: 'Education',
       licensesTitle: 'Certificates',
@@ -350,6 +372,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       navLabels: {
         home: 'Home',
         about: 'About',
+        members: 'Members',
         gallery: 'Gallery',
         articles: 'Articles',
         contact: 'Contact',
@@ -568,6 +591,59 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       titleEn: 'Certificate in UX Design Fundamentals',
       issuerFa: 'دانشگاه گلاسکو کلدونیان',
       issuerEn: 'Glasgow Caledonian University',
+    },
+  ],
+  members: [
+    {
+      id: 'member-1',
+      image: '/assets/images/PHimg.webp',
+      nameFa: 'ایلیا حسینی',
+      nameEn: 'Ilya Hosseini',
+      roleFa: 'مدیر هنری و طراح رابط کاربری',
+      roleEn: 'Art Director & UI Designer',
+      bioFa:
+        'سرپرست تیم طراحی با تمرکز بر ساخت هویت بصری ماندگار، سیستم‌های طراحی و تجربه‌های دیجیتال مینیمال و کاربرمحور.',
+      bioEn:
+        'Design team lead focused on building cohesive visual identities, scalable design systems, and clean user-centered digital experiences.',
+      skillsFa: ['مدیریت هنری', 'طراحی UI', 'برندینگ'],
+      skillsEn: ['Art Direction', 'UI Design', 'Branding'],
+      email: 'IliyaH08@gmail.com',
+      phone: '',
+      href: '',
+    },
+    {
+      id: 'member-2',
+      image: '/assets/images/review-mahtab.webp',
+      nameFa: 'مهتاب رضایی',
+      nameEn: 'Mahtab Rezaei',
+      roleFa: 'استراتژیست برند و تولید محتوا',
+      roleEn: 'Brand Strategist & Content Lead',
+      bioFa:
+        'متخصص تدوین استراتژی برند، روایت بصری و هدایت کمپین‌های شبکه‌های اجتماعی برای ایجاد ارتباط مؤثر با مخاطبان.',
+      bioEn:
+        'Specialist in brand strategy, visual storytelling, and social campaign direction to create lasting audience engagement.',
+      skillsFa: ['استراتژی برند', 'محتوا', 'سوشال مدیا'],
+      skillsEn: ['Brand Strategy', 'Content', 'Social Media'],
+      email: '',
+      phone: '',
+      href: '',
+    },
+    {
+      id: 'member-3',
+      image: '/assets/images/review-kamran.webp',
+      nameFa: 'کامران لطفی',
+      nameEn: 'Kamran Lotfi',
+      roleFa: 'طراح گرافیک و هویت بصری',
+      roleEn: 'Graphic & Identity Designer',
+      bioFa:
+        'علاقه‌مند به تایپوگرافی، طراحی لوگو و بسته‌بندی خلاقانه با نگاه دقیق به جزئیات چاپی و دیجیتال.',
+      bioEn:
+        'Passionate about typography, logo crafting, and packaging design with sharp attention to both print and digital detail.',
+      skillsFa: ['لوگو', 'بسته‌بندی', 'تایپوگرافی'],
+      skillsEn: ['Logo', 'Packaging', 'Typography'],
+      email: '',
+      phone: '',
+      href: '',
     },
   ],
   projects: [

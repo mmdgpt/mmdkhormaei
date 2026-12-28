@@ -1,7 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, ChevronLeft, ChevronRight, Clock, Send, Share2, X } from 'lucide-react';
-import { ArticleItem, Lang, ProjectItem, SiteStrings, safeImageUrl } from '../data/parsfolioData';
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Mail,
+  Phone,
+  Send,
+  Share2,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  ArticleItem,
+  Lang,
+  ProjectItem,
+  SiteStrings,
+  TeamMemberItem,
+  safeHref,
+  safeImageUrl,
+} from '../data/parsfolioData';
 
 interface ProjectModalProps {
   project: ProjectItem | null;
@@ -350,6 +370,157 @@ export function ImageLightbox({ src, title, subtitle, onClose }: ImageLightboxPr
         <div className="text-center text-white">
           <div className="font-semibold text-[18px]">{title}</div>
           {subtitle && <div className="text-[14px] opacity-75">{subtitle}</div>}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface MemberModalProps {
+  member: TeamMemberItem | null;
+  lang: Lang;
+  strings: SiteStrings;
+  onClose: () => void;
+}
+
+function normalizeTelHref(raw: string): string {
+  const ascii = raw
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[^\d+]/g, '');
+  return ascii ? `tel:${ascii}` : '';
+}
+
+export function MemberModal({ member, lang, strings, onClose }: MemberModalProps) {
+  useEffect(() => {
+    if (!member) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [member, onClose]);
+
+  if (!member || typeof document === 'undefined') return null;
+
+  const isRtl = lang === 'fa';
+  const name = isRtl ? member.nameFa : member.nameEn;
+  const role = isRtl ? member.roleFa : member.roleEn;
+  const bio = isRtl ? member.bioFa : member.bioEn;
+  const skills = (isRtl ? member.skillsFa : member.skillsEn) || [];
+  const imgSrc = safeImageUrl(member.image);
+  const emailVal = (member.email || '').trim();
+  const phoneVal = (member.phone || '').trim();
+  const telHref = phoneVal ? normalizeTelHref(phoneVal) : '';
+  const rawHref = (member.href || '').trim();
+  const profileHref = rawHref ? safeHref(rawHref) : '#';
+  const hasExternalLink = Boolean(rawHref && profileHref !== '#');
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={name}
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-[740px] max-h-[90vh] overflow-y-auto rounded-[22px] bg-[var(--gray-900)] border border-[var(--gray-700)] shadow-[0_28px_70px_rgba(0,0,0,0.55)] pf-fade-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={strings.closeLabel}
+          className="absolute top-3.5 end-3.5 z-10 w-10 h-10 rounded-full bg-black/65 backdrop-blur-md border border-white/20 text-white flex items-center justify-center cursor-pointer hover:bg-[var(--primary-color)] transition-colors"
+        >
+          <X size={20} />
+        </button>
+
+        <div className="flex flex-col sm:flex-row">
+          <div className="sm:w-[270px] shrink-0 aspect-[3/4] bg-black/30 overflow-hidden border-b sm:border-b-0 sm:border-e border-[var(--gray-700)]">
+            {imgSrc ? (
+              <img
+                src={imgSrc}
+                alt={name}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-top"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-[var(--primary-color)]/60">
+                <Users size={56} />
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 p-6 sm:p-7 flex flex-col justify-between gap-5 min-w-0">
+            <div className="flex flex-col gap-3">
+              <div className="pe-10">
+                <h3 className="text-[24px] font-semibold leading-snug">{name}</h3>
+                {role && (
+                  <div className="text-[15px] font-medium text-[var(--primary-color)] mt-1">
+                    {role}
+                  </div>
+                )}
+              </div>
+
+              {bio && (
+                <p className="text-[15px] sm:text-[16px] font-light leading-[1.8] text-justify opacity-90 pt-2 border-t border-[var(--gray-700)]">
+                  {bio}
+                </p>
+              )}
+
+              {skills.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] opacity-85 pt-2">
+                  <span className="font-semibold text-[var(--primary-color)]">
+                    {isRtl ? 'تخصص‌ها:' : 'Specialties:'}
+                  </span>
+                  <span>{skills.join(' · ')}</span>
+                </div>
+              )}
+            </div>
+
+            {(emailVal || telHref || hasExternalLink) && (
+              <div className="pt-4 border-t border-[var(--gray-700)] flex flex-col gap-2.5 text-[14px]">
+                {emailVal && (
+                  <a
+                    href={`mailto:${encodeURIComponent(emailVal)}`}
+                    dir="ltr"
+                    className="inline-flex items-center gap-2 self-start text-[var(--text-color)] hover:text-[var(--primary-color)] transition-colors break-all"
+                  >
+                    <Mail size={15} className="text-[var(--primary-color)] shrink-0" />
+                    <span>{emailVal}</span>
+                  </a>
+                )}
+                {telHref && (
+                  <a
+                    href={telHref}
+                    dir="ltr"
+                    className="inline-flex items-center gap-2 self-start text-[var(--text-color)] hover:text-[var(--primary-color)] transition-colors tabular-nums"
+                  >
+                    <Phone size={15} className="text-[var(--primary-color)] shrink-0" />
+                    <span>{phoneVal}</span>
+                  </a>
+                )}
+                {hasExternalLink && (
+                  <a
+                    href={profileHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 self-start text-[var(--text-color)] hover:text-[var(--primary-color)] transition-colors mt-1"
+                  >
+                    <ExternalLink size={15} className="text-[var(--primary-color)] shrink-0" />
+                    <span>{isRtl ? 'مشاهده صفحه / نمونه‌کار' : 'View Profile / Link'}</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>,
