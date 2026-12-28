@@ -16,19 +16,19 @@ export function AboutPage({ lang, content }: AboutPageProps) {
   const [activeCert, setActiveCert] = useState<LicenseItem | null>(null);
 
   return (
-    <div className="pf-container flex flex-col gap-[72px] pt-12 md:pt-[72px] pf-fade-in">
+    <div className="pf-container flex flex-col gap-12 sm:gap-[72px] pt-6 sm:pt-12 md:pt-[72px] pf-fade-in">
       {/* 1. COMPETENCIES */}
       <section>
         <SectionTitle title={t.competenciesTitle} as="h1" />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-5 mt-5 sm:mt-8">
           {content.competencies.map((item, idx) => (
             <div
               key={`${item.en}-${idx}`}
-              className="group h-14 px-6 rounded-full pf-bevel pf-bevel-primary flex items-center gap-3 text-[18px] font-semibold transition-transform duration-200 hover:-translate-y-0.5"
+              className="group h-11 sm:h-14 px-3.5 sm:px-6 rounded-full pf-bevel pf-bevel-primary flex items-center gap-2 sm:gap-3 text-[13px] sm:text-[18px] font-semibold transition-transform duration-200 hover:-translate-y-0.5 min-w-0"
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary-color)] shrink-0 transition-transform duration-200 group-hover:scale-125" />
-              <span>{isRtl ? item.fa : item.en}</span>
+              <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[var(--primary-color)] shrink-0 transition-transform duration-200 group-hover:scale-125" />
+              <span className="truncate">{isRtl ? item.fa : item.en}</span>
             </div>
           ))}
         </div>
@@ -55,13 +55,13 @@ export function AboutPage({ lang, content }: AboutPageProps) {
         <section>
           <SectionTitle title={t.licensesTitle} />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-8">
+          <div className="grid grid-cols-2 gap-3 sm:gap-6 mt-5 sm:mt-8">
             {content.licenses.map((cert) => (
               <button
                 key={cert.id}
                 type="button"
                 onClick={() => setActiveCert(cert)}
-                className="group pf-media-card text-start rounded-[16px] pf-bevel pf-bevel-primary overflow-hidden flex flex-col cursor-pointer"
+                className="group pf-media-card text-start rounded-[12px] sm:rounded-[16px] pf-bevel pf-bevel-primary overflow-hidden flex flex-col cursor-pointer"
               >
                 <div className="relative aspect-[4/3] overflow-hidden border-b border-[var(--gray-700)] bg-black/20">
                   <img
@@ -72,11 +72,11 @@ export function AboutPage({ lang, content }: AboutPageProps) {
                   />
                   <span aria-hidden="true" className="pf-media-sheen" />
                 </div>
-                <div className="p-4 flex flex-col gap-1">
-                  <h3 className="text-[17px] font-semibold leading-snug">
+                <div className="p-2.5 sm:p-4 flex flex-col gap-0.5 sm:gap-1">
+                  <h3 className="text-[13px] sm:text-[17px] font-semibold leading-snug line-clamp-1">
                     {isRtl ? cert.titleFa : cert.titleEn}
                   </h3>
-                  <span className="text-[14px] opacity-75">
+                  <span className="text-[11px] sm:text-[14px] opacity-75 line-clamp-1">
                     {isRtl ? cert.issuerFa : cert.issuerEn}
                   </span>
                 </div>

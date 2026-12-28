@@ -443,7 +443,7 @@ export function MemberModal({ member, lang, strings, onClose }: MemberModalProps
         </button>
 
         <div className="flex flex-col sm:flex-row">
-          <div className="sm:w-[270px] shrink-0 aspect-[3/4] bg-black/30 overflow-hidden border-b sm:border-b-0 sm:border-e border-[var(--gray-700)]">
+          <div className="w-[168px] sm:w-[270px] mx-auto sm:mx-0 mt-5 sm:mt-0 shrink-0 aspect-[3/4] bg-black/30 overflow-hidden rounded-[14px] sm:rounded-none border sm:border-0 sm:border-e border-[var(--gray-700)]">
             {imgSrc ? (
               <img
                 src={imgSrc}
@@ -453,24 +453,24 @@ export function MemberModal({ member, lang, strings, onClose }: MemberModalProps
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-[var(--primary-color)]/60">
-                <Users size={56} />
+                <Users size={48} />
               </div>
             )}
           </div>
 
-          <div className="flex-1 p-6 sm:p-7 flex flex-col justify-between gap-5 min-w-0">
-            <div className="flex flex-col gap-3">
-              <div className="pe-10">
-                <h3 className="text-[24px] font-semibold leading-snug">{name}</h3>
+          <div className="flex-1 p-5 sm:p-7 flex flex-col justify-between gap-4 sm:gap-5 min-w-0">
+            <div className="flex flex-col gap-2.5 sm:gap-3">
+              <div className="text-center sm:text-start sm:pe-10">
+                <h3 className="text-[20px] sm:text-[24px] font-semibold leading-snug">{name}</h3>
                 {role && (
-                  <div className="text-[15px] font-medium text-[var(--primary-color)] mt-1">
+                  <div className="text-[14px] sm:text-[15px] font-medium text-[var(--primary-color)] mt-1">
                     {role}
                   </div>
                 )}
               </div>
 
               {bio && (
-                <p className="text-[15px] sm:text-[16px] font-light leading-[1.8] text-justify opacity-90 pt-2 border-t border-[var(--gray-700)]">
+                <p className="text-[14px] sm:text-[16px] font-light leading-[1.75] sm:leading-[1.8] text-justify opacity-90 pt-2.5 border-t border-[var(--gray-700)]">
                   {bio}
                 </p>
               )}

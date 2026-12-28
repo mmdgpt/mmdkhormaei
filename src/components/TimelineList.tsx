@@ -77,7 +77,7 @@ export function TimelineList({ items, isRtl }: TimelineListProps) {
       ref={containerRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={() => setNearIdx(null)}
-      className="mt-8 relative"
+      className="mt-5 sm:mt-8 relative"
       dir="ltr"
     >
       <div className="flex flex-col">
@@ -93,7 +93,7 @@ export function TimelineList({ items, isRtl }: TimelineListProps) {
               key={`${item.title}-${idx}`}
               onPointerEnter={() => setNearIdx(idx)}
               className={`group relative w-full sm:w-1/2 flex flex-col gap-1 transition-transform duration-300 ${
-                !isLast ? 'pb-10 sm:pb-12' : ''
+                !isLast ? 'pb-7 sm:pb-12' : ''
               } ${
                 onRightHalf
                   ? 'sm:ml-auto sm:pl-7 sm:items-start sm:text-left'
@@ -147,7 +147,7 @@ export function TimelineList({ items, isRtl }: TimelineListProps) {
 
               <span
                 dir={isRtl ? 'rtl' : 'ltr'}
-                className={`text-[16px] tabular-nums transition-opacity duration-300 ${
+                className={`text-[13px] sm:text-[16px] tabular-nums transition-opacity duration-300 ${
                   isNear ? 'opacity-100 text-[var(--primary-color)]' : 'opacity-80'
                 }`}
               >
@@ -155,7 +155,7 @@ export function TimelineList({ items, isRtl }: TimelineListProps) {
               </span>
               <span
                 dir={isRtl ? 'rtl' : 'ltr'}
-                className={`text-[19px] font-semibold leading-snug transition-colors duration-300 ${
+                className={`text-[15.5px] sm:text-[19px] font-semibold leading-snug transition-colors duration-300 ${
                   isNear ? 'text-[var(--primary-color)]' : ''
                 }`}
               >
@@ -163,7 +163,7 @@ export function TimelineList({ items, isRtl }: TimelineListProps) {
               </span>
               <div
                 dir={isRtl ? 'rtl' : 'ltr'}
-                className="flex items-center gap-1 text-[16px] sm:text-[17px] opacity-90"
+                className="flex items-center gap-1 text-[13.5px] sm:text-[17px] opacity-90"
               >
                 {onRightHalf ? (
                   <ChevronRight

@@ -104,11 +104,11 @@ export function ContactPage({ lang, content }: ContactPageProps) {
   };
 
   return (
-    <div className="pf-container flex flex-col gap-[64px] pt-12 md:pt-[72px] pf-fade-in">
+    <div className="pf-container flex flex-col gap-10 sm:gap-[64px] pt-6 sm:pt-12 md:pt-[72px] pf-fade-in">
       <section>
         <SectionTitle title={t.contactWaysTitle} as="h1" />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-5 mt-5 sm:mt-8">
           {content.contactChannels.map((item) => {
             const href = safeHref(item.href);
             return (
@@ -117,22 +117,22 @@ export function ContactPage({ lang, content }: ContactPageProps) {
                 href={href}
                 target={href.startsWith('http') ? '_blank' : undefined}
                 rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                className="group rounded-[16px] pf-bevel pf-bevel-primary p-5 flex items-center gap-4 transition-transform duration-200 hover:-translate-y-0.5"
+                className="group rounded-[12px] sm:rounded-[16px] pf-bevel pf-bevel-primary p-3 sm:p-5 flex items-center gap-2.5 sm:gap-4 transition-transform duration-200 hover:-translate-y-0.5 min-w-0"
               >
-                <div className="w-12 h-12 rounded-xl bg-[var(--gray-700)]/60 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-[var(--gray-700)]/60 flex items-center justify-center shrink-0">
                   <MaskedIcon
                     src={safeImageUrl(item.icon)}
-                    size={24}
+                    size="52%"
                     className="bg-[var(--gray-300)] group-hover:bg-[var(--primary-color)]"
                   />
                 </div>
                 <div className="flex flex-col gap-0.5 min-w-0">
-                  <span className="text-[14px] opacity-75">
+                  <span className="text-[11.5px] sm:text-[14px] opacity-75 truncate">
                     {isRtl ? item.labelFa : item.labelEn}
                   </span>
                   <span
                     dir="ltr"
-                    className={`text-[16px] font-semibold truncate ${
+                    className={`text-[12px] sm:text-[16px] font-semibold truncate ${
                       isRtl ? 'text-right' : 'text-left'
                     }`}
                   >
@@ -149,21 +149,21 @@ export function ContactPage({ lang, content }: ContactPageProps) {
         <SectionTitle title={t.contactFormTitle} />
 
         {submitted && (
-          <div className="mt-6 p-4 rounded-[12px] bg-[var(--gray-900)] border border-[var(--primary-color)] flex items-center gap-3 text-[15px] pf-fade-in">
-            <CheckCircle2 size={20} className="text-[var(--primary-color)] shrink-0" />
+          <div className="mt-4 sm:mt-6 p-3.5 sm:p-4 rounded-[12px] bg-[var(--gray-900)] border border-[var(--primary-color)] flex items-center gap-2.5 sm:gap-3 text-[13.5px] sm:text-[15px] pf-fade-in">
+            <CheckCircle2 size={18} className="text-[var(--primary-color)] shrink-0" />
             <span>{t.sentSuccess}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="mt-6 p-4 rounded-[12px] bg-[var(--gray-900)] border border-red-500/70 flex items-center gap-3 text-[15px] text-red-400 pf-fade-in">
-            <AlertCircle size={20} className="shrink-0" />
+          <div className="mt-4 sm:mt-6 p-3.5 sm:p-4 rounded-[12px] bg-[var(--gray-900)] border border-red-500/70 flex items-center gap-2.5 sm:gap-3 text-[13.5px] sm:text-[15px] text-red-400 pf-fade-in">
+            <AlertCircle size={18} className="shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <form onSubmit={handleSubmit} className="mt-5 sm:mt-8 flex flex-col gap-3 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
             <input
               type="text"
               required
@@ -171,7 +171,7 @@ export function ContactPage({ lang, content }: ContactPageProps) {
               onChange={(e) => setName(e.target.value)}
               placeholder={`${t.fields.name} *`}
               aria-label={t.fields.name}
-              className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
+              className="h-10 sm:h-12 px-3.5 sm:px-5 rounded-[10px] sm:rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[14px] sm:text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
             />
             <input
               type="tel"
@@ -181,20 +181,20 @@ export function ContactPage({ lang, content }: ContactPageProps) {
               onChange={(e) => setPhone(e.target.value)}
               placeholder={`${phonePlaceholder} *`}
               aria-label={phonePlaceholder}
-              className={`h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors ${
+              className={`h-10 sm:h-12 px-3.5 sm:px-5 rounded-[10px] sm:rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[14px] sm:text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors ${
                 isRtl ? 'text-right placeholder:text-right' : 'text-left'
               }`}
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t.fields.email}
               aria-label={t.fields.email}
-              className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
+              className="h-10 sm:h-12 px-3.5 sm:px-5 rounded-[10px] sm:rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[14px] sm:text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
             />
             <input
               type="text"
@@ -202,30 +202,30 @@ export function ContactPage({ lang, content }: ContactPageProps) {
               onChange={(e) => setSubject(e.target.value)}
               placeholder={t.fields.subject}
               aria-label={t.fields.subject}
-              className="h-12 px-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
+              className="h-10 sm:h-12 px-3.5 sm:px-5 rounded-[10px] sm:rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[14px] sm:text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors"
             />
           </div>
 
           <textarea
             required
-            rows={5}
+            rows={4}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={`${t.fields.message} *`}
             aria-label={t.fields.message}
-            className="p-5 rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors resize-none"
+            className="p-3.5 sm:p-5 rounded-[10px] sm:rounded-[12px] bg-[var(--gray-900)] border border-[var(--gray-700)] text-[14px] sm:text-[16px] text-[var(--text-color)] placeholder:text-[var(--gray-300)] focus:outline-none focus:border-[var(--primary-color)] transition-colors resize-none"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
             <button
               type="submit"
               disabled={submitting}
-              className="h-12 px-8 rounded-full bg-[var(--primary-color)] text-white font-semibold text-[16px] inline-flex items-center gap-2.5 cursor-pointer transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+              className="h-10 sm:h-12 px-6 sm:px-8 rounded-full bg-[var(--primary-color)] text-white font-semibold text-[14px] sm:text-[16px] inline-flex items-center gap-2 cursor-pointer transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span>{submitting ? (isRtl ? 'در حال ارسال...' : 'Sending...') : t.sendLabel}</span>
-              <Send size={17} />
+              <Send className="w-4 h-4 sm:w-[17px] sm:h-[17px]" />
             </button>
-            <span className="text-[13px] opacity-65">
+            <span className="text-[12px] sm:text-[13px] opacity-65">
               {isRtl
                 ? 'فیلدهای ستاره‌دار (*) اجباری هستند.'
                 : 'Fields marked with (*) are required.'}
